@@ -88,7 +88,7 @@ VOID _app_generate_menu (
 	_In_ UINT menu_idx,
 	_Out_ _Writable_elements_ (count) PULONG integers,
 	_In_ ULONG_PTR count,
-	_In_ LPCWSTR format,
+	_In_ LPCWSTR unit,
 	_In_ LONG_PTR value,
 	_In_ BOOLEAN is_enabled
 )
@@ -112,7 +112,8 @@ VOID _app_generate_menu (
 
 		menu_id = menu_idx + i;
 
-		_r_str_printf (buffer, RTL_NUMBER_OF (buffer), format, menu_value);
+		_r_str_printf (buffer, RTL_NUMBER_OF (buffer), L"%" TEXT (PR_LONG64) L"%s%s", menu_value,
+			menu_idx == IDX_TRAY_POPUP_2 ? L" " : L"", unit);
 
 		_r_menu_additem (hsubmenu, menu_id, buffer);
 
@@ -199,27 +200,27 @@ FORCEINLINE LPCWSTR _app_getcleanupreason (
 	{
 		case SOURCE_AUTO:
 		{
-			return L"Cleanup (Auto)";
+			return _r_locale_getstring (IDS_LOG_AUTO);
 		}
 
 		case SOURCE_MANUAL:
 		{
-			return L"Cleanup (Manual)";
+			return _r_locale_getstring (IDS_LOG_MANUAL);
 		}
 
 		case SOURCE_HOTKEY:
 		{
-			return L"Cleanup (Hotkey)";
+			return _r_locale_getstring (IDS_LOG_HOTKEY);
 		}
 
 		case SOURCE_REGION:
 		{
-			return L"Cleanup (Single region)";
+			return _r_locale_getstring (IDS_LOG_REGION);
 		}
 
 		case SOURCE_CMDLINE:
 		{
-			return L"Cleanup (Command-line)";
+			return _r_locale_getstring (IDS_LOG_COMMAND);
 		}
 	}
 
@@ -1142,7 +1143,7 @@ INT_PTR CALLBACK SettingsProc (
 
 			// localize titles
 			_r_ctrl_setstringformat (hwnd, IDC_TITLE_1, L"%s:", _r_locale_getstring (IDS_TITLE_1));
-			_r_ctrl_setstringformat (hwnd, IDC_TITLE_2, L"%s: (Language)", _r_locale_getstring (IDS_TITLE_2));
+			_r_ctrl_setstring (hwnd, IDC_TITLE_2, _r_locale_getstring (IDS_TITLE_2));
 			_r_ctrl_setstringformat (hwnd, IDC_TITLE_3, L"%s:", _r_locale_getstring (IDS_TITLE_3));
 			_r_ctrl_setstringformat (hwnd, IDC_TITLE_4, L"%s:", _r_locale_getstring (IDS_TITLE_4));
 			_r_ctrl_setstringformat (hwnd, IDC_TITLE_5, L"%s:", _r_locale_getstring (IDS_TITLE_5));
@@ -2052,7 +2053,7 @@ INT_PTR CALLBACK DlgProc (
 				_r_menu_setitemtext (hmenu, IDM_STARTMINIMIZED_CHK, FALSE, _r_locale_getstring (IDS_STARTMINIMIZED_CHK));
 				_r_menu_setitemtext (hmenu, IDM_REDUCTCONFIRMATION_CHK, FALSE, _r_locale_getstring (IDS_REDUCTCONFIRMATION_CHK));
 				_r_menu_setitemtext (hmenu, IDM_SKIPUACWARNING_CHK, FALSE, _r_locale_getstring (IDS_SKIPUACWARNING_CHK));
-				_r_menu_setitemtextformat (GetSubMenu (hmenu, LANG_SUBMENU), LANG_MENU, TRUE, L"%s (Language)", _r_locale_getstring (IDS_LANGUAGE));
+				_r_menu_setitemtext (GetSubMenu (hmenu, LANG_SUBMENU), LANG_MENU, TRUE, _r_locale_getstring (IDS_LANGUAGE));
 				_r_menu_setitemtext (hmenu, IDM_WEBSITE, FALSE, _r_locale_getstring (IDS_WEBSITE));
 				_r_menu_setitemtext (hmenu, IDM_CHECKUPDATES, FALSE, _r_locale_getstring (IDS_CHECKUPDATES));
 				_r_menu_setitemtextformat (hmenu, IDM_ABOUT, FALSE, L"%s\tF1", _r_locale_getstring (IDS_ABOUT));
@@ -2376,7 +2377,7 @@ INT_PTR CALLBACK DlgProc (
 							IDX_TRAY_POPUP_1,
 							limits_arr,
 							RTL_NUMBER_OF (limits_arr),
-							L"%" TEXT (PR_ULONG) L"%%",
+							L"%",
 							_app_getlimitvalue (),
 							is_enabled
 						);
@@ -2392,7 +2393,7 @@ INT_PTR CALLBACK DlgProc (
 							IDX_TRAY_POPUP_2,
 							intervals_arr,
 							RTL_NUMBER_OF (intervals_arr),
-							L"%" TEXT (PR_LONG64) L" min.",
+							_r_locale_getstring (IDS_MINUTES),
 							_app_getintervalvalue (),
 							is_enabled
 						);
@@ -2793,14 +2794,12 @@ BOOLEAN NTAPI _app_parseargs (
 
 		case CmdlineHelp:
 		{
+			WCHAR help[512];
+
 			command_exit = ERROR_SUCCESS;
-			_r_show_message (
-				NULL,
-				MB_OK | MB_ICONINFORMATION | MB_TOPMOST,
-				L"Mem Reduct Fast",
-				L"-clean - clear default memory regions\r\n" \
-				L"-clean:full - clear all memory regions"
-			);
+			_r_str_printf (help, RTL_NUMBER_OF (help), L"-clean  -  %s\r\n-clean:full  -  %s",
+				_r_locale_getstring (IDS_HELP_CLEAN), _r_locale_getstring (IDS_HELP_FULL));
+			_r_show_message (NULL, MB_OK | MB_ICONINFORMATION | MB_TOPMOST, APP_NAME, help);
 
 			return TRUE;
 		}

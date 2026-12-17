@@ -1,4 +1,4 @@
-# Mem Reduct Fast. Rebuild locally with the Visual Studio C++ desktop tools.
+﻿# Сборка Mem Reduct Fast с помощью средств разработки C++ для Windows.
 [CmdletBinding()]
 param(
     [switch]$Test,
@@ -20,24 +20,24 @@ $solution = Join-Path $PSScriptRoot 'memreduct.sln'
 $out = Join-Path $PSScriptRoot 'bin\64'
 $common = @($solution, '/nologo', '/t:Rebuild', '/p:Configuration=Release', '/p:Platform=x64', '/verbosity:minimal')
 & $msbuild @common "/p:RunCodeAnalysis=$($Analyze.IsPresent)"
-if ($LASTEXITCODE) { throw "MSBuild returned $LASTEXITCODE" }
+if ($LASTEXITCODE) { throw "Ошибка сборки MSBuild. Код $LASTEXITCODE" }
 
 if ($Test -or $Package) {
     & $msbuild @common '/p:CleanupTests=true'
-    if ($LASTEXITCODE) { throw "Test build returned $LASTEXITCODE" }
+    if ($LASTEXITCODE) { throw "Ошибка сборки тестов. Код $LASTEXITCODE" }
 
     & (Join-Path $out 'tests\cleanup-tests.exe')
-    if ($LASTEXITCODE) { throw "Tests returned $LASTEXITCODE" }
+    if ($LASTEXITCODE) { throw "Тесты завершились с ошибкой. Код $LASTEXITCODE" }
 }
 
 if (-not $Package) { return }
 
-# Only distribute the release executable, its translation file and public documentation.
+# В архив входят только программа, переводы, инструкция и лицензия.
 Add-Type -AssemblyName System.IO.Compression
 $exe = Get-Item -LiteralPath (Join-Path $out 'memreduct-fast.exe')
 $version = $exe.VersionInfo.ProductVersion
 if ($version -ne (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'VERSION') -Raw).Trim()) {
-    throw 'The executable version and VERSION differ.'
+    throw 'Версия программы не совпадает с файлом VERSION.'
 }
 $archive = Join-Path $out "MemReductFast-$version-x64.zip"
 $entries = [ordered]@{
@@ -62,7 +62,7 @@ try {
                 $target.Dispose()
             }
         }
-        # The marker selects portable mode without replacing an existing user INI.
+        # Маркер включает переносимый режим и сохраняет существующий файл настроек.
         $entry = $zip.CreateEntry('MemReductFast/portable.dat')
         $entry.LastWriteTime = $timestamp
     } finally {

@@ -1,4 +1,4 @@
-// Mem Reduct Fast, 2026-12-17. Separate console target, never shipped in the app.
+﻿// Mem Reduct Fast, 2026-12-17. Separate console target, never shipped in the app.
 // The native dialog, commands, scheduler, worker, timers and result handling
 // are real. No test sends a system-wide purge or volume write request.
 #include "main.h"
@@ -247,6 +247,49 @@ static VOID expect_idle (VOID)
 	CHECK (IsWindowEnabled (GetDlgItem (test_window, IDC_CLEAN)));
 	CHECK (GetDlgItemTextW (test_window, IDC_CLEAN, label, RTL_NUMBER_OF (label)));
 	CHECK (!wcscmp (label, _r_locale_getstring (IDS_CLEAN)));
+}
+
+static VOID test_languages (VOID)
+{
+	HMENU languages;
+	WCHAR label[128];
+	UINT russian = 0;
+
+	CHECK (!wcscmp (_r_locale_getstring (IDS_CLEAN), L"Очистить память"));
+	CHECK (!wcscmp (_r_locale_getstring (IDS_VERSION_LABEL), L"Версия"));
+	CHECK (!wcscmp (_r_locale_getstring (IDS_MINUTES), L"мин"));
+	CHECK (!wcscmp (_app_getcleanupreason (SOURCE_MANUAL), L"Очистка вручную"));
+	CHECK (_app_parseargs (CmdlineHelp));
+	CHECK (wcsstr (notification, L"-clean:full") && wcsstr (notification, L"очистить все"));
+	languages = GetSubMenu (GetSubMenu (GetMenu (test_window), LANG_SUBMENU), LANG_MENU);
+	CHECK (languages && GetMenuItemCount (languages) >= 3);
+
+	for (INT i = 2; i < GetMenuItemCount (languages); i++)
+	{
+		CHECK (GetMenuStringW (languages, i, label, RTL_NUMBER_OF (label), MF_BYPOSITION) > 0);
+
+		if (!wcscmp (label, L"Русский"))
+		{
+			russian = GetMenuItemID (languages, i);
+			break;
+		}
+	}
+
+	CHECK (russian > IDX_LANGUAGE && russian != (UINT)-1);
+	CHECK ((GetMenuState (languages, russian, MF_BYCOMMAND) & MF_CHECKED) != 0);
+	SendMessageW (test_window, WM_COMMAND, IDX_LANGUAGE, 0);
+	_r_locale_initialize ();
+	CHECK (!wcscmp (_r_locale_getstring (IDS_CLEAN), L"Clean memory"));
+	CHECK (!wcscmp (_r_locale_getstring (IDS_VERSION_LABEL), L"Version"));
+	CHECK (_app_parseargs (CmdlineHelp) && wcsstr (notification, L"clean all supported"));
+
+	SendMessageW (test_window, WM_COMMAND, russian, 0);
+	_r_locale_initialize ();
+	SendMessageW (test_window, RM_LOCALIZE, 0, 0);
+	GetDlgItemTextW (test_window, IDC_CLEAN, label, RTL_NUMBER_OF (label));
+	CHECK (!wcscmp (label, L"Очистить память"));
+	CHECK (!_wcsicmp (app_global.locale.current_name->buffer, L"Russian"));
+	printf ("PASS Russian default, English selection, Russian menu, saved choice and command help\n");
 }
 
 static VOID test_responsive (VOID)
@@ -504,7 +547,10 @@ int __cdecl main (int argc, char **argv)
 	_r_config_setboolean (L"BalloonCleanResults", FALSE);
 	_r_config_setboolean (L"LogCleanResults", FALSE);
 	_r_config_setlong (L"ErrorLevel", LOG_LEVEL_DISABLED);
-	_r_config_setstring (L"Language", L"Russian");
+	// Model a clean profile on Windows using English. Do not touch the real app's INI.
+	_r_obj_swapreference (&app_global.locale.default_name, app_global.locale.resource_name);
+	_r_config_setstring (L"Language", NULL);
+	_r_locale_initialize ();
 	test_window = CreateDialogParamW (GetModuleHandleW (NULL), MAKEINTRESOURCEW (IDD_MAIN), NULL, &DlgProc, 0);
 	CHECK (test_window);
 	_app_iconinit (_r_dc_gettaskbardpi ());
@@ -532,6 +578,7 @@ int __cdecl main (int argc, char **argv)
 		return 0;
 	}
 
+	test_languages ();
 	test_routes ();
 	test_auto ();
 	test_self_trim ();

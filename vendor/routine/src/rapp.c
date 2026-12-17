@@ -920,7 +920,7 @@ VOID _r_app_restart (
 	HWND hmain;
 	NTSTATUS status;
 
-	if (_r_show_message (hwnd, MB_YESNO | MB_ICONEXCLAMATION, NULL, APP_QUESTION_RESTART) != IDYES)
+	if (_r_show_message (hwnd, MB_YESNO | MB_ICONEXCLAMATION, NULL, _r_locale_getstring (IDS_RESTART_QUESTION)) != IDYES)
 		return;
 
 	_r_mutant_destroy (&app_global.main.hmutex);
@@ -1643,6 +1643,17 @@ VOID _r_config_setstring_ex (
 // Localization
 //
 
+static LPCWSTR _r_locale_diagnostic (ULONG id, LPCWSTR fallback)
+{
+	LPCWSTR text;
+
+	if (!app_global.locale.table)
+		return fallback;
+
+	text = _r_locale_getstring (id);
+	return text ? text : fallback;
+}
+
 VOID _r_locale_initialize ()
 {
 	PR_HASHTABLE locale_table;
@@ -1650,7 +1661,8 @@ VOID _r_locale_initialize ()
 	PR_STRING language_name;
 	PR_LIST locale_names;
 
-	language_name = _r_config_getstring (L"Language", NULL);
+	// Keep existing choices. New Fast profiles use Russian regardless of the Windows locale.
+	language_name = _r_config_getstring (L"Language", APP_FIRST_LANGUAGE);
 
 	if (language_name)
 	{
@@ -1749,6 +1761,7 @@ VOID _r_locale_enum (
 )
 {
 	PR_STRING locale_name;
+	LPWSTR display_name;
 	HMENU hsubmenu = NULL;
 	ULONG_PTR locale_count;
 	UINT index;
@@ -1809,20 +1822,23 @@ VOID _r_locale_enum (
 		if (!locale_name)
 			continue;
 
+		display_name = _r_str_isequal2 (&locale_name->sr, APP_FIRST_LANGUAGE, TRUE)
+			? APP_FIRST_LANGUAGE_LABEL : locale_name->buffer;
+
 		is_current = (!_r_obj_isstringempty (app_global.locale.current_name) && (_r_str_isequal (&app_global.locale.current_name->sr, &locale_name->sr, TRUE)));
 
 		if (is_menu)
 		{
 			menu_index = menu_id + (INT)(INT_PTR)i + 2;
 
-			_r_menu_additem (hsubmenu, menu_index, locale_name->buffer);
+			_r_menu_additem (hsubmenu, menu_index, display_name);
 
 			if (is_current)
 				_r_menu_checkitem (hsubmenu, menu_id, menu_id + (INT)(INT_PTR)locale_count + 1, MF_BYCOMMAND, menu_index);
 		}
 		else
 		{
-			_r_combobox_insertitem (hwnd, ctrl_id, index, locale_name->buffer, i);
+			_r_combobox_insertitem (hwnd, ctrl_id, index, display_name, i);
 
 			if (is_current)
 				_r_combobox_setcurrentitem (hwnd, ctrl_id, index);
@@ -2016,7 +2032,7 @@ NTSTATUS _r_autorun_enable (
 	if (hwnd)
 	{
 		if (!NT_SUCCESS (status))
-			_r_show_errormessage (hwnd, L"Could not configure autorun!", status, NULL, ET_NATIVE);
+			_r_show_errormessage (hwnd, _r_locale_getstring (IDS_AUTORUN_FAILED), status, NULL, ET_NATIVE);
 	}
 
 	return status;
@@ -2963,7 +2979,7 @@ VOID _r_log (
 			// check for timeout (sec.)
 			if ((timestamp - app_global.error.last_timestamp) > APP_ERROR_PERIOD)
 			{
-				_r_tray_popup (_r_app_gethwnd (), tray_guid, number, _r_app_getname (), APP_WARNING_LOG_TEXT);
+				_r_tray_popup (_r_app_gethwnd (), tray_guid, number, _r_app_getname (), _r_locale_diagnostic (IDS_LOG_WARNING, APP_WARNING_LOG_TEXT));
 
 				app_global.error.last_timestamp = timestamp;
 			}
@@ -3088,7 +3104,7 @@ VOID _r_show_aboutmessage (
 
 	TASKDIALOGCONFIG tdc = {0};
 	LPCWSTR str_title;
-	WCHAR str_content[512];
+	WCHAR str_content[512], str_footer[512];
 
 	if (is_opened)
 		return;
@@ -3105,15 +3121,27 @@ VOID _r_show_aboutmessage (
 	_r_str_printf (
 		str_content,
 		RTL_NUMBER_OF (str_content),
-		L"Version %s %s, %" TEXT (PR_LONG) L"-bit (Unicode)\r\n%s\r\n\r\n" \
-		L"<a href=\"%s\">%s</a>",
+		L"%s %s (%s)\r\n%s\r\n\r\n<a href=\"%s\">%s</a>",
+#if defined(_DEBUG) || defined(APP_BETA)
+		_r_locale_getstring (IDS_PREVIEW_LABEL),
+#else
+		_r_locale_getstring (IDS_VERSION_LABEL),
+#endif
 		_r_app_getversion (),
-		_r_app_getversiontype (),
-		_r_app_getarch (),
+#if defined(_M_ARM64)
+		L"ARM64",
+#elif defined(_WIN64)
+		L"x64",
+#else
+		L"x86",
+#endif
 		_r_app_getcopyright (),
 		_r_app_getwebsite_url (),
 		_r_app_getwebsite_url ()
 	);
+
+	_r_str_printf (str_footer, RTL_NUMBER_OF (str_footer), L"%s " APP_LICENSE_LINK L".",
+		_r_locale_getstring (IDS_GPL_NOTICE));
 
 #if defined(APP_UPSTREAM) && defined(IDS_UPSTREAM)
 	// Mem Reduct Fast, 2026-12-17. Keep upstream credit visible in About.
@@ -3144,7 +3172,7 @@ VOID _r_show_aboutmessage (
 #pragma PR_PRINT_WARNING_UNDEFINED(IDS_DONATE)
 #endif // IDS_DONATE
 
-	tdc.pszFooter = APP_ABOUT_FOOTER;
+	tdc.pszFooter = str_footer;
 
 	_r_msg_taskdialog (&tdc, NULL, NULL, NULL);
 
@@ -3220,6 +3248,7 @@ NTSTATUS _r_show_errormessage (
 	TASKDIALOG_BUTTON td_buttons[3] = {0};
 	WCHAR str_content[1024] = {0};
 	PR_STRING string = NULL;
+	LPCWSTR message;
 	PR_STRING path;
 	R_STRINGREF sr;
 	PVOID hmodule;
@@ -3245,23 +3274,28 @@ NTSTATUS _r_show_errormessage (
 			string = _r_obj_createstring (description);
 	}
 
+	message = _r_obj_isstringempty (string) ? _r_locale_diagnostic (IDS_UNAVAILABLE, L"n/a") : string->buffer;
+
 	if (type == ET_NONE)
 	{
-		_r_str_copy (str_content, RTL_NUMBER_OF (str_content), _r_obj_getstringordefault (string, L"n/a"));
+		_r_str_copy (str_content, RTL_NUMBER_OF (str_content), message);
 	}
 	else
 	{
 		_r_str_printf (
 			str_content,
 			RTL_NUMBER_OF (str_content),
-			L"Message:\r\n%s\r\n\r\nStatus:\r\n%" TEXT (PR_LONG) " (0x%08" TEXT (PRIX32) L")",
-			_r_obj_getstringordefault (string, L"n/a"),
+			L"%s\r\n%s\r\n\r\n%s\r\n%" TEXT (PR_LONG) L" (0x%08" TEXT (PRIX32) L")",
+			_r_locale_diagnostic (IDS_ERROR_MESSAGE, L"Message"),
+			message,
+			_r_locale_diagnostic (IDS_ERROR_CODE, L"Error code"),
 			error_code,
 			error_code
 		);
 
 		if (!_r_str_isempty (description))
-			_r_str_appendformat (str_content, RTL_NUMBER_OF (str_content), L"\r\n\r\nDescription:\r\n%s", description);
+			_r_str_appendformat (str_content, RTL_NUMBER_OF (str_content), L"\r\n\r\n%s\r\n%s",
+				_r_locale_diagnostic (IDS_ERROR_DESCRIPTION, L"Description"), description);
 	}
 
 	path = _r_app_getcrashdirectory (FALSE);
@@ -3273,28 +3307,28 @@ NTSTATUS _r_show_errormessage (
 	tdc.pszMainIcon = TD_WARNING_ICON;
 	tdc.pszFooterIcon = TD_INFORMATION_ICON;
 	tdc.pszWindowTitle = _r_app_getname ();
-	tdc.pszMainInstruction = !_r_str_isempty (title) ? title : APP_FAILED_MESSAGE_TITLE;
+	tdc.pszMainInstruction = !_r_str_isempty (title) ? title : _r_locale_diagnostic (IDS_ERROR_TITLE, APP_FAILED_MESSAGE_TITLE);
 	tdc.pszContent = str_content;
-	tdc.pszFooter = APP_FAILED_MESSAGE_FOOTER;
+	tdc.pszFooter = _r_locale_diagnostic (IDS_ERROR_FOOTER, APP_FAILED_MESSAGE_FOOTER);
 	tdc.pfCallback = &_r_msg_callback;
 
 	if (_r_fs_exists (&path->sr))
 	{
 		// add "Crash dumps" button
-		td_buttons[btn_cnt].pszButtonText = L"Crash dumps";
+		td_buttons[btn_cnt].pszButtonText = _r_locale_diagnostic (IDS_ERROR_DUMPS, L"Crash dumps");
 		td_buttons[btn_cnt].nButtonID = IDYES;
 
 		btn_cnt += 1;
 	}
 
 	// add "Copy" button
-	td_buttons[btn_cnt].pszButtonText = L"Copy";
+	td_buttons[btn_cnt].pszButtonText = _r_locale_diagnostic (IDS_ERROR_COPY, L"Copy");
 	td_buttons[btn_cnt].nButtonID = IDNO;
 
 	btn_cnt += 1;
 
 	// add "Close" button
-	td_buttons[btn_cnt].pszButtonText = L"Close";
+	td_buttons[btn_cnt].pszButtonText = _r_locale_diagnostic (IDS_CLOSE, L"Close");
 	td_buttons[btn_cnt].nButtonID = IDCLOSE;
 
 	btn_cnt += 1;
@@ -4338,7 +4372,8 @@ HRESULT _r_skipuac_enable (
 	{
 		if (!_r_path_issecurelocation (_r_sys_getimagepath ()))
 		{
-			if (!_r_show_confirmmessage (hwnd, APP_SECURITY_TITLE, APP_WARNING_UAC_TEXT, NULL, FALSE))
+			if (!_r_show_confirmmessage (hwnd, _r_locale_getstring (IDS_SECURITY_TITLE),
+				_r_locale_getstring (IDS_UAC_WARNING), NULL, FALSE))
 				return E_ABORT;
 		}
 	}
@@ -4531,7 +4566,7 @@ CleanupExit:
 		ITaskService_Release (task_service);
 
 	if (hwnd && FAILED (status))
-		_r_show_errormessage (hwnd, L"Could not configure task scheduler!", status, NULL, ET_WINDOWS);
+		_r_show_errormessage (hwnd, _r_locale_getstring (IDS_SCHEDULER_FAILED), status, NULL, ET_WINDOWS);
 
 	return status;
 }
