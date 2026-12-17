@@ -1,249 +1,198 @@
-Mem Reduct Fast 3.5.2.1 (17 December 2026) - unofficial fork by Ryydflw
+﻿История изменений
 
-- Move GUI cleanup off the message thread and show progress, elapsed time and failures.
-- Suppress overlapping requests and limit automatic retries to once per minute.
-- Make volume writeback, registry cleanup and page combining opt-in.
-- Keep portable settings, tray identity and manual release checks separate from upstream.
-- Build against the public routine SDK. Include an isolated native window regression test.
+Mem Reduct Fast
 
-Original Mem Reduct by Henry++
+3.5.2.1 · 17 декабря 2026 года
 
-v3.5.2 (1 April 2025)
-- added modified file cache clean
-- fixed pagefile displays wrong information (issue #262)
-- improved dark theme support
-- updated localization
-- updated project sdk
+- Очистка перенесена в отдельный поток. В окне отображаются этап, время выполнения и ошибки.
+- Повторные команды блокируются до завершения операции. Между автоматическими попытками проходит не меньше минуты.
+- Сброс кеша записи дисков, очистку кеша реестра и объединение страниц можно включить вручную.
+- У Fast отдельные настройки, значок в трее и страница обновлений.
+- Исходники библиотеки routine входят в проект. Добавлены тесты отклика окна Win32 и обработки команд.
 
-v3.5.1 (27 December 2024)
-- now percentage displays as float numbers
-- fixed option for round window corners (issue #252)
-- fixed pagefile obtaining information (issue #243)
+Оригинальный Mem Reduct
 
-v3.5 (17 December 2024)
-- added registry cache clean (win 8.1+)
-- added mitigations (win10+)
-- added dark theme support
-- stability improvements
-- updated translations
-- updated project sdk
-- fixed command line interface (issue #204)
-- fixed pagefile information display
-- fixed cosmetics bugs
-- fixed bugs
+Изменения Henry++ в переводе на русский язык. Номера обращений относятся к [исходному проекту](https://github.com/henrypp/memreduct/issues).
 
-v3.4 (25 January 2022)
-- security code improvements
-- improved windows 10 support
-- added arm64 binaries (portable only)
-- added option to opt-out cleanup standby list restriction (issue #92)
-- added dropdown menu for button to clean specified memory region
-- added log cleanup results into a file feature (issue #76)
-- added option to disable tray balloon sound
-- added command line support (issue #82)
-- added single-click tray icon option
-- added per-monitor dpi support
-- changed default ranges for up-down controls (issue #107)
-- fixed wrong unit in notification (issue #112)
-- fixed update installation in some cases
-- fixed winxp font selection
-- updated translations
-- updated project sdk
-- fixed cosmetics bugs
-- fixed bugs
+3.5.2 · 1 апреля 2025 года
 
-v3.3.5 (10 February 2019)
-- updated project sdk
-- fixed running as admin on every startup
-- fixed cosmetics bugs
-- fixed bugs
+- Добавлена очистка изменённого файлового кеша.
+- Исправлено отображение сведений о файле подкачки (#262).
+- Улучшена поддержка тёмной темы. Обновлены переводы и библиотека разработки.
 
-v3.3.4 (20 October 2018)
-- fixed tray icon bug on windows xp
+3.5.1 · 27 декабря 2024 года
 
-v3.3.3 (19 October 2018)
-- updated project sdk
-- stability improvements
-- fixed saving autoreduct option in tray menu
-- fixed windows xp support
-- fixed bugs
+- Проценты отображаются с дробной частью.
+- Исправлены настройка скругления углов окна (#252) и получение сведений о файле подкачки (#243).
 
-v3.3.2 (9 February 2018)
-- revert "start minimized" option (issue #39)
-- updated project sdk
-- cosmetic fixes
+3.5 · 17 декабря 2024 года
 
-v3.3.1 (5 January 2018)
-- disable auto-reduct by default
-- updated translations
-- updated project sdk
-- cosmetic fixes
+- Добавлены очистка кеша реестра в Windows 8.1 и новее, механизмы защиты процесса в Windows 10 и новее, а также тёмная тема.
+- Исправлены обработка командной строки (#204), отображение файла подкачки и ошибки интерфейса.
+- Повышена стабильность. Обновлены переводы и библиотека разработки.
 
-v3.3 (20 October 2017)
-- new settings dialog
-- added "combine memory lists" area (win10 and above)
-- added warning message for "standby list" & "modified page list" about freezes (issue #17)
-- updated translations
-- updated project sdk
-- fixed freezes after auto-reduct
-- fixed ui bugs
-- fixed bugs
+3.4 · 25 января 2022 года
 
-v3.2.2 (9 September 2017)
-- added set default language as in system
-- more precise cleaning result
-- fixed cleaning result crash
-- updated translations
-- updated project sdk
+- Улучшена защита программы и поддержка Windows 10. Добавлена переносимая сборка ARM64.
+- Появились настройка ограничения очистки резервных страниц (#92) и меню выбора области памяти на кнопке очистки.
+- Добавлены запись результатов в файл (#76), отключение звука уведомлений и управление из командной строки (#82).
+- Добавлены действие по одиночному щелчку по значку в трее и отдельный масштаб для каждого монитора.
+- Изменены диапазоны числовых полей (#107). Исправлены единица измерения в уведомлении (#112), установка обновлений и выбор шрифта в Windows XP.
+- Обновлены переводы и библиотека разработки. Исправлены ошибки интерфейса и другие дефекты.
 
-v3.2.1 (9 May 2017)
-- show clean result even if it's empty
-- fixed settings window tabstop
-- updated project sdk
+3.3.5 · 10 февраля 2019 года
 
-v3.2 (30 October 2016)
-- fixed skip uac doesn't worked
-- fixed footer postition
-- updated translations
+- Исправлен запрос прав администратора при каждом запуске.
+- Обновлена библиотека разработки. Исправлены ошибки интерфейса и другие дефекты.
 
-v3.1.1454 (19 August 2016)
-- updated translations
-- updated project sdk
+3.3.4 · 20 октября 2018 года
 
-v3.1.1453 (26 February 2016)
-- now locale applied without restart
-- fixed critical bug in locale engine
-- fixed muted messagebox
+- Исправлена ошибка значка в трее в Windows XP.
 
-v3.1.1452 (12 February 2016)
-- fixed uac incorrect checking when spaces in path
-- stability fixes (now compiled with "treat warning as errors" key)
+3.3.3 · 19 октября 2018 года
 
-v3.1.1451 (11 February 2016)
-- fixed transparent background with antialiased font
+- Исправлены сохранение параметра автоочистки из меню в трее и поддержка Windows XP.
+- Повышена стабильность, обновлена библиотека разработки и исправлены другие ошибки.
 
-v3.1.1450 (10 February 2016)
-- added windows xp (64-bit) support
-- small ui fixes
-- fixed bugs
+3.3.2 · 9 февраля 2018 года
 
-v3.1.1310 (20 November 2015)
-- added tray menu for configure clean areas
-- fixed tray menu incorrect range calculation bug
-- returned the "reductconfirmation" config [issue #9]
+- Возвращена настройка запуска в свёрнутом виде (#39).
+- Обновлена библиотека разработки. Исправлены мелкие ошибки оформления.
 
-v3.1.1262 (31 October 2015)
-- added option to disable balloon tips
-- fixed hotkey settings
-- fixed windows xp support
+3.3.1 · 5 января 2018 года
 
-v3.1.1201 (28 October 2015)
-- added french localization
-- added hungarian localization
-- fixed cleaning by timeout doesn't triggered due optimizations
+- Автоочистка по умолчанию выключена.
+- Обновлены переводы и библиотека разработки. Исправлены мелкие ошибки оформления.
 
-v3.1.1186 (27 October 2015)
-- added antialiasing
-- added memory cleaning by timeout
-- added middle click tray icon action customization
-- new localization model (plain text)
-- changed default tray icon style
-- improved settings window
-- skip uac sometimes doesn't work
-- small ui fixes
+3.3 · 20 октября 2017 года
 
-v3.0.436 (1 May 2015)
-- updated greek localization
-- updated polish localization
-- fixed tray icon incorrect memory value
-- fixed memory reduction behaviour under non-admin account (windows xp)
-- fixed main window footer incorrect size (windows xp)
-- fixed update checking request cached incorrect
-- fixed installer script
-- fixed bugs
+- Переработано окно настроек. Для Windows 10 и новее добавлено объединение страниц памяти.
+- При выборе резервных и изменённых страниц появляется предупреждение о возможных задержках (#17).
+- Устранены зависания после автоочистки и ошибки интерфейса. Обновлены переводы и библиотека разработки.
 
-v3.0.377 (26 April 2015)
-- added spanish (argentina) localization
-- updated french localization
-- updated korean localization
-- updated russian localization
-- fixed bugs
+3.2.2 · 9 сентября 2017 года
 
-v3.0.305 (21 April 2015)
-- added french localization
-- added german localization
-- added cleaning confirmation switch
-- added cleaning on tray icon double click feature
-- fixed transparency & color indication compatibility
-- fixed bugs
+- Программа по умолчанию выбирает язык системы.
+- Повышена точность расчёта результата очистки. Исправлен сбой при его выводе.
+- Обновлены переводы и библиотека разработки.
 
-v3.0.277 (19 April 2015)
-- added icon animation
-- added greek localization
-- added slovak localization
-- added spanish localization
-- fixed critical bug in korean localization
-- fixed bug when application prevent restart (windows xp)
+3.2.1 · 9 мая 2017 года
 
-v3.0.206 (17 April 2015)
-- added russian localization
-- added korean localization
-- fixed auto-reduct doesn't clean normally
-- fixed bugs
+- Результат очистки отображается даже при отсутствии прироста памяти.
+- Исправлен порядок перехода между полями настроек клавишей Tab. Обновлена библиотека разработки.
 
-v3.0.187 (14 April 2015)
-- windows 10 support
-- x64 support
-- added "standby list without priority" cleaning
-- added icon transparency
-- skip uac prompt feature
-- improved uac/uipi/dpi compatibility
-- fixed tray icon disappear when explorer restart
-- now process priority set to "high"
-- i/o operations optimization
-- fixed ui & bugs
+3.2 · 30 октября 2016 года
 
-v2.4 (17 September 2013)
-- added tray icon customization
-- uac compatibility improved
-- x64 compatibility improved
-- changed application icon
-- fixed ui & bugs
+- Исправлены пропуск запроса контроля учётных записей и положение нижней части окна.
+- Обновлены переводы.
 
-v2.3 (14 July 2012)
-- windows 8 support
-- added "bulgarian" localization (by nahalnik)
-- added "chinese (simplified)" localization (by hsxz)
-- added "chinese (traditional)" translation (by hsxz)
-- listview color indication
-- removed admin rights requirement (shown only if necessary)
-- fixed ui & bugs
+3.1.1454 · 19 августа 2016 года
 
-v2.2 (24 May 2012)
-- added on double-click option "start memory reduction (silently)"
-- fixed auto cleaning configuration
+- Обновлены переводы и библиотека разработки.
 
-v2.1 (23 May 2012)
-- added "portuguese" localization (by lucas macedo)
-- added auto cleaning configuration
-- added balloon tips
-- added "system working set" usage
-- fixed percentage calculation
-- fixed memory leak
-- fixed ui & bugs
+3.1.1453 · 26 февраля 2016 года
 
-v2.0 (2 April 2012)
-- program worked in the background now
-- windows xp partial support
-- localization support
-- more new settings
-- fixed ui & bugs
+- Смена языка применяется без перезапуска.
+- Устранены критическая ошибка локализации и отсутствие звука в окне сообщения.
 
-v1.1 (10 November 2011)
-- memory clening region configuration
-- added "working set" cleaning
-- added "page list" information
-- fixed ui & bugs
+3.1.1452 · 12 февраля 2016 года
 
-v1.0 (27 October 2011)
-- first public version
+- Исправлена проверка контроля учётных записей при наличии пробелов в пути.
+- Для повышения стабильности сборка прерывается при предупреждениях компилятора.
+
+3.1.1451 · 11 февраля 2016 года
+
+- Исправлено отображение сглаженного шрифта на прозрачном фоне.
+
+3.1.1450 · 10 февраля 2016 года
+
+- Добавлена поддержка 64-разрядной Windows XP. Исправлены ошибки интерфейса и другие дефекты.
+
+3.1.1310 · 20 ноября 2015 года
+
+- В меню значка в трее добавлен выбор областей очистки. Исправлен расчёт диапазона значений в меню.
+- Возвращён параметр подтверждения очистки reductconfirmation (#9).
+
+3.1.1262 · 31 октября 2015 года
+
+- Добавлена возможность отключить всплывающие подсказки.
+- Исправлены настройка горячих клавиш и поддержка Windows XP.
+
+3.1.1201 · 28 октября 2015 года
+
+- Добавлены французский и венгерский языки.
+- Исправлена ошибка, из-за которой после оптимизации не срабатывала очистка по таймеру.
+
+3.1.1186 · 27 октября 2015 года
+
+- Добавлены сглаживание, очистка по таймеру и настройка действия средней кнопки мыши на значке в трее.
+- Переводы перенесены в текстовые файлы. Изменены значок в трее и окно настроек.
+- Отмечены случаи, когда пропуск запроса контроля учётных записей не срабатывал. Исправлены мелкие ошибки интерфейса.
+
+3.0.436 · 1 мая 2015 года
+
+- Обновлены греческий и польский переводы. Исправлено значение памяти на значке в трее.
+- Исправлены очистка без административных прав и размер нижней части главного окна в Windows XP.
+- Исправлены кеширование запроса на проверку обновлений, сценарий установки и другие ошибки.
+
+3.0.377 · 26 апреля 2015 года
+
+- Добавлен аргентинский вариант испанского языка.
+- Обновлены французский, корейский и русский переводы. Исправлены ошибки.
+
+3.0.305 · 21 апреля 2015 года
+
+- Добавлены французский и немецкий языки, настройка подтверждения очистки и запуск очистки двойным щелчком по значку.
+- Исправлена совместная работа прозрачности и цветовой индикации. Устранены другие ошибки.
+
+3.0.277 · 19 апреля 2015 года
+
+- Добавлены анимация значка, греческий, словацкий и испанский языки.
+- Устранены критическая ошибка корейского перевода и блокировка перезапуска Windows XP.
+
+3.0.206 · 17 апреля 2015 года
+
+- Добавлены русский и корейский языки.
+- Исправлена работа автоочистки и устранены другие ошибки.
+
+3.0.187 · 14 апреля 2015 года
+
+- Добавлены поддержка Windows 10 и архитектуры x64, очистка резервных страниц без приоритета и прозрачность значка.
+- Добавлен пропуск запроса контроля учётных записей. Улучшена совместимость с UAC, UIPI и масштабированием экрана.
+- Исправлено исчезновение значка после перезапуска Проводника.
+- Для процесса установлен высокий приоритет. Оптимизирован ввод-вывод, исправлены ошибки интерфейса и другие дефекты.
+
+2.4 · 17 сентября 2013 года
+
+- Добавлена настройка значка в трее. Изменён значок приложения.
+- Улучшена совместимость с UAC и x64. Исправлены ошибки интерфейса и другие дефекты.
+
+2.3 · 14 июля 2012 года
+
+- Добавлены поддержка Windows 8, болгарский перевод от nahalnik, упрощённый и традиционный китайский от hsxz.
+- Добавлена цветовая индикация в списке. Программа запрашивает права администратора по мере необходимости.
+- Исправлены ошибки интерфейса и другие дефекты.
+
+2.2 · 24 мая 2012 года
+
+- Добавлена очистка без уведомления по двойному щелчку.
+- Исправлена настройка автоочистки.
+
+2.1 · 23 мая 2012 года
+
+- Добавлены португальский перевод от Lucas Macedo, настройка автоочистки и всплывающие подсказки.
+- Добавлена работа с системным рабочим набором. Исправлены расчёт процентов, утечка памяти и ошибки интерфейса.
+
+2.0 · 2 апреля 2012 года
+
+- Добавлены фоновый режим, частичная поддержка Windows XP, переводы и дополнительные настройки.
+- Исправлены ошибки интерфейса и другие дефекты.
+
+1.1 · 10 ноября 2011 года
+
+- Добавлены выбор областей памяти, очистка рабочих наборов и сведения о списках страниц.
+- Исправлены ошибки интерфейса и другие дефекты.
+
+1.0 · 27 октября 2011 года
+
+- Первая общедоступная версия.

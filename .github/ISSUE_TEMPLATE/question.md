@@ -1,15 +1,16 @@
 ---
-name: Question
-about: Ask a question about application.
-title: '[Question]'
-labels: [ "question" ]
+name: Задать вопрос
+about: Вопрос об установке, настройках или работе Mem Reduct Fast.
+title: '[Вопрос] '
+labels: ["question"]
 assignees: ''
-
 ---
 
-Describe the question with as much detail as possible.
+## Вопрос
 
----
+Опишите, что хотите узнать и что уже пробовали.
 
-App version: <enter app version here>
-Windows version: <enter windows version here>
+## Версии программы и системы
+
+- Версия Mem Reduct Fast из окна «О программе» (F1)
+- Версия Windows из окна `winver`

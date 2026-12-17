@@ -1,12 +1,9 @@
-# routine
+# Библиотека routine
 
-Source for the bundled Windows SDK library by Henry++ (GPL-3.0).
+Библиотека Henry++ для приложений Windows. В репозиторий включены [исходники](src/) и [лицензия GNU GPL v3](LICENSE) из [версии 2f7ce6a](https://github.com/henrypp/routine/tree/2f7ce6a228dbbaa7295b9635ab971d2768a0ae9b). Для сборки Mem Reduct Fast отдельно скачивать библиотеку не требуется.
 
-The files in `src/` and `LICENSE` are from [henrypp/routine at 2f7ce6a](https://github.com/henrypp/routine/tree/2f7ce6a228dbbaa7295b9635ab971d2768a0ae9b).
-This snapshot makes builds possible without separate sibling checkouts or a private SDK.
+## Изменения от 17 декабря 2026 года
 
-Local changes on 2026-12-17
-
-- **src/rapp.h** routes the project link to the fork and keeps the donation link pointing to Henry++.
-- **src/rapp.c** adds a localized link to the original application in About.
-- **src/rconfig.h** links to the text of GNU GPL v3.
+- [rapp.h](src/rapp.h) открывает страницу Mem Reduct Fast по ссылке на проект. Ссылка для поддержки автора ведёт к Henry++.
+- [rapp.c](src/rapp.c) показывает ссылку на оригинал в окне «О программе».
+- [rconfig.h](src/rconfig.h) содержит ссылку на текст GNU GPL v3.

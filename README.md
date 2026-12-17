@@ -1,8 +1,10 @@
-# Mem Reduct Fast 3.5.2.1
+# Mem Reduct Fast — очистка оперативной памяти в Windows
 
-Неофициальная версия [Mem Reduct 3.5.2 от Henry++](https://github.com/henrypp/memreduct/releases/tag/v.3.5.2) для Windows x64. Очистка работает в отдельном потоке. Во время операции можно перемещать окно, открывать настройки и сворачивать программу в трей.
+Переносимая программа с русским интерфейсом на основе [Mem Reduct 3.5.2 от Henry++](https://github.com/henrypp/memreduct/releases/tag/v.3.5.2) для Windows x64. Очистка работает в отдельном потоке. Во время операции можно перемещать окно, открывать настройки и сворачивать программу в трей.
 
-**[Скачать ZIP для Windows x64](https://github.com/Ryydflw/memreduct-fast/releases/download/v3.5.2.1/MemReductFast-3.5.2.1-x64.zip)** · [Релиз и SHA-256](https://github.com/Ryydflw/memreduct-fast/releases/tag/v3.5.2.1) · [Оригинальный проект](https://github.com/henrypp/memreduct)
+**[Скачать ZIP для Windows x64](https://github.com/Ryydflw/memreduct-fast/releases/download/v3.5.2.1/MemReductFast-3.5.2.1-x64.zip)** · [Версия 3.5.2.1 и контрольная сумма](https://github.com/Ryydflw/memreduct-fast/releases/tag/v3.5.2.1) · [Оригинал Henry++](https://github.com/henrypp/memreduct)
+
+[История версий](CHANGELOG.md) · [Результаты тестов](tests/README.md) · [Сборка из исходников](#сборка-из-исходников)
 
 ## Запуск
 
@@ -44,7 +46,7 @@ Windows может временно замедлить другие прилож
 powershell.exe -NoProfile -File .\build.ps1 -Analyze -Package
 ```
 
-Команда собирает Release x64, запускает статический анализ и отдельную тестовую программу. Архив и `SHA256SUMS.txt` появятся в `bin\64`. Для сборки с тестами без упаковки используйте `-Test`. После редактирования переводов в `bin\i18n` обновите языковой файл командой `powershell.exe -NoProfile -File .\tools\build-locale.ps1`.
+Команда собирает выпуск для Windows x64, запускает статический анализ и отдельную тестовую программу. Архив и `SHA256SUMS.txt` появятся в `bin\64`. Для сборки с тестами без упаковки используйте `-Test`. После редактирования переводов в `bin\i18n` обновите языковой файл командой `powershell.exe -NoProfile -File .\tools\build-locale.ps1`.
 
 ## Авторы и лицензия
 
