@@ -1,53 +1,51 @@
-<h1 align="center">Mem Reduct</h1>
+# Mem Reduct Fast 3.5.2.1
 
-<p align="center">
-	<a href="https://github.com/henrypp/memreduct/releases"><img src="https://img.shields.io/github/v/release/henrypp/memreduct?style=flat-square&include_prereleases&label=version" /></a>
-	<a href="https://github.com/henrypp/memreduct/releases"><img src="https://img.shields.io/github/downloads/henrypp/memreduct/total.svg?style=flat-square" /></a>
-	<a href="https://github.com/henrypp/memreduct/issues"><img src="https://img.shields.io/github/issues-raw/henrypp/memreduct.svg?style=flat-square&label=issues" /></a>
-	<a href="https://github.com/henrypp/memreduct/graphs/contributors"><img src="https://img.shields.io/github/contributors/henrypp/memreduct?style=flat-square" /></a>
-	<a href="https://github.com/henrypp/memreduct/blob/master/LICENSE"><img src="https://img.shields.io/github/license/henrypp/memreduct?style=flat-square" /></a>
-</p>
+Неофициальная версия [Mem Reduct 3.5.2 от Henry++](https://github.com/henrypp/memreduct/releases/tag/v.3.5.2) для Windows x64. Очистка работает в отдельном потоке. Во время операции можно перемещать окно, открывать настройки и сворачивать программу в трей.
 
--------
+**[Скачать ZIP для Windows x64](https://github.com/Ryydflw/memreduct-fast/releases/download/v3.5.2.1/MemReductFast-3.5.2.1-x64.zip)** · [Релиз и SHA-256](https://github.com/Ryydflw/memreduct-fast/releases/tag/v3.5.2.1) · [Оригинальный проект](https://github.com/henrypp/memreduct)
 
-<p align="center">
-	<img src="/images/memreduct.png?cachefix" />
-</p>
+## Запуск
 
-### Description:
-Lightweight real-time memory management application to monitor
-and clean system memory on your computer.
+1. Распакуйте папку `MemReductFast` целиком в каталог с правом записи.
+2. Для очистки запустите `memreduct-fast.exe` от имени администратора. Для просмотра показателей достаточно обычных прав.
+3. Нажмите **«Очистить память»**. В строке состояния появится текущий этап, затем результат. Клавиша **F2** открывает настройки.
+4. Чтобы завершить программу, выберите **«Файл» → «Выйти»**. Программа дождётся окончания текущего системного вызова и пропустит оставшиеся этапы.
 
-The program used undocumented internal system features (Native API) to clear
-system cache (system working set, working set, standby page lists, modified page
-lists) with variable result ~10-50%. Application it is compatible with Windows XP SP3 and
-higher operating systems, but some general features available only since Windows Vista.
+Установка не требуется. Файл `portable.dat` включает сохранение настроек в `memreduct-fast.ini` рядом с программой. Настройки оригинала хранятся отдельно. Обновления доступны вручную на [странице выпусков](https://github.com/Ryydflw/memreduct-fast/releases). Сборка без цифровой подписи.
 
-You can download either the installer or portable version. For correct working you are require administrator rights.
+## Что изменилось
 
+- Кнопка показывает номер этапа. Повторные команды с кнопки, из трея и по горячей клавише не запускают ещё одну очистку.
+- По умолчанию выбраны рабочие наборы процессов, системный файловый кеш и резервные страницы приоритета 0. Сброс кеша записи дисков, очистка кеша реестра и объединение страниц включаются отдельно.
+- Полная очистка резервного списка уже охватывает приоритет 0. При выборе обоих пунктов программа выполняет один вызов.
+- Автоочистка по умолчанию выключена. После включения программа выдерживает минимум 60 секунд между попытками, в том числе после ошибки.
+- При частичном сбое программа отмечает ошибку. При успешной очистке показывает время и изменение объёма доступной физической памяти. На этот показатель влияет активность других процессов.
+
+Windows может временно замедлить другие приложения при записи на диск или повторной загрузке вытесненных страниц. Объём доступной памяти после очистки может не увеличиться.
+
+## Проверка отклика окна
+
+Семь запусков каждого варианта на одном компьютере с Windows 11 x64. В тестовой сборке один вызов очистки имитировал работу в течение 1,2 секунды.
+
+| Медиана, мс | Синхронный обработчик 3.5.2 | Fast 3.5.2.1 |
+| --- | ---: | ---: |
+| Задержка контрольного сообщения окна | 1 210,012 | 0,321 |
+| Время возврата из обработчика кнопки | 1 209,956 | 0,925 |
+
+[Методика и все измерения](tests/README.md). Тест измеряет отзывчивость окна. Реальное сокращение рабочего набора проверено только для тестового процесса. Полная очистка системы с правами администратора не проверялась.
+
+## Сборка из исходников
+
+Нужны Visual Studio или Build Tools с компонентами C++ для классических приложений Windows и Windows SDK. Проверено с MSVC v145 и Windows SDK 10.0.26100.0. Исходники [библиотеки routine](vendor/routine/README.md) входят в репозиторий.
+
+Из корня проекта в PowerShell выполните
+
+```powershell
+powershell.exe -NoProfile -File .\build.ps1 -Analyze -Package
 ```
-To activate portable mode, create "memreduct.ini" in application folder, or move it from "%APPDATA%\Henry++\Mem Reduct".
-```
 
-### System requirements:
-- Windows 7, 8, 8.1, 10, 11 32-bit/64-bit/ARM64
-- An SSE2-capable CPU
-- <s>KB2533623</s> KB3063858 update for Windows 7 was required [[x64](https://www.microsoft.com/en-us/download/details.aspx?id=47442) / [x32](https://www.microsoft.com/en-us/download/details.aspx?id=47409)]
+Команда собирает Release x64, запускает статический анализ и отдельную тестовую программу. Архив и `SHA256SUMS.txt` появятся в `bin\64`. Для сборки с тестами без упаковки используйте `-Test`. После редактирования переводов в `bin\i18n` обновите языковой файл командой `powershell.exe -NoProfile -File .\tools\build-locale.ps1`.
 
-### Donate:
-- [Bitcoin](https://www.blockchain.com/btc/address/1LrRTXPsvHcQWCNZotA9RcwjsGcRghG96c) (BTC)
-- [Ethereum](https://www.blockchain.com/explorer/addresses/eth/0xe2C84A62eb2a4EF154b19bec0c1c106734B95960) (ETC)
-- [Paypal](https://paypal.me/henrypp) (USD)
-- [Yandex Money](https://yoomoney.ru/to/4100115776040583) (RUB)
+## Авторы и лицензия
 
-### GPG Signature:
-Binaries have GPG signature `memreduct.exe.sig` in application folder.
-
-- Public key: [pubkey.asc](https://raw.githubusercontent.com/henrypp/builder/master/pubkey.asc) ([pgpkeys.eu](https://pgpkeys.eu/pks/lookup?op=index&fingerprint=on&search=0x5635B5FD))
-- Key ID: 0x5635B5FD
-- Fingerprint: D985 2361 1524 AB29 BE73 30AC 2881 20A7 5635 B5FD
----
-- Website: [github.com/henrypp](https://github.com/henrypp)
-- Support: sforce5@mail.ru
----
-(c) 2011-2025 Henry++
+[Mem Reduct](https://github.com/henrypp/memreduct) и [routine](https://github.com/henrypp/routine) создал Henry++. Изменения Fast от 17 декабря 2026 года — Ryydflw. [GNU GPL v3](LICENSE).

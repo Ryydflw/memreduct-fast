@@ -1,3 +1,13 @@
+Mem Reduct Fast 3.5.2.1 (17 December 2026) - unofficial fork by Ryydflw
+
+- Move GUI cleanup off the message thread and show progress, elapsed time and failures.
+- Suppress overlapping requests and limit automatic retries to once per minute.
+- Make volume writeback, registry cleanup and page combining opt-in.
+- Keep portable settings, tray identity and manual release checks separate from upstream.
+- Build against the public routine SDK. Include an isolated native window regression test.
+
+Original Mem Reduct by Henry++
+
 v3.5.2 (1 April 2025)
 - added modified file cache clean
 - fixed pagefile displays wrong information (issue #262)
