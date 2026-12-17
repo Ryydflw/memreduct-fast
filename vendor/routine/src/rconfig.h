@@ -102,7 +102,7 @@
 //
 
 #define APP_ABOUT_FOOTER L"This program is free software; you can redistribute it and/or modify it under the terms of " \
-	L"the <a href=\"https://github.com/henrypp/routine\">GNU General Public License 3</a> " \
+	L"the <a href=\"https://www.gnu.org/licenses/gpl-3.0.html\">GNU General Public License 3</a> " \
 	L"as published by the Free Software Foundation."
 
 #define APP_ABOUT_DONATE L"<a href=\"https://www.blockchain.com/btc/address/1LrRTXPsvHcQWCNZotA9RcwjsGcRghG96c\">Bitcoin</a> | " \

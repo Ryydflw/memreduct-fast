@@ -734,12 +734,12 @@ FORCEINLINE LPCWSTR _r_app_getcopyright ()
 
 FORCEINLINE LPCWSTR _r_app_getdonate_url ()
 {
-	return L"https://github.com/henrypp/" APP_NAME_SHORT L"#donate";
+	return L"https://github.com/henrypp/memreduct#donate";
 }
 
 FORCEINLINE LPCWSTR _r_app_getwebsite_url ()
 {
-	return L"https://github.com/henrypp/" APP_NAME_SHORT;
+	return APP_WEBSITE; // Mem Reduct Fast, 2026-12-17
 }
 
 FORCEINLINE LPCWSTR _r_app_getupdate_url ()

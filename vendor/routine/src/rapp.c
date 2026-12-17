@@ -3115,6 +3115,12 @@ VOID _r_show_aboutmessage (
 		_r_app_getwebsite_url ()
 	);
 
+#if defined(APP_UPSTREAM) && defined(IDS_UPSTREAM)
+	// Mem Reduct Fast, 2026-12-17. Keep upstream credit visible in About.
+	_r_str_appendformat (str_content, RTL_NUMBER_OF (str_content), L"\r\n<a href=\"%s\">%s</a>",
+		APP_UPSTREAM, _r_locale_getstring (IDS_UPSTREAM));
+#endif
+
 	tdc.cbSize = sizeof (tdc);
 	tdc.dwFlags = TDF_ENABLE_HYPERLINKS | TDF_ALLOW_DIALOG_CANCELLATION | TDF_EXPAND_FOOTER_AREA | TDF_SIZE_TO_CONTENT;
 	tdc.hwndParent = hwnd;

@@ -1,6 +1,4 @@
 @echo off
-
-cd ..\builder
-call build memreduct 3.5.2 "Mem Reduct"
-
-pause
+setlocal
+powershell.exe -NoProfile -File "%~dp0build.ps1" %*
+exit /b %ERRORLEVEL%
