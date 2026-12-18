@@ -251,6 +251,7 @@ VOID _r_config_setstring_ex (
 //
 
 VOID _r_locale_initialize ();
+VOID _r_locale_initialize_from_path (_In_ PR_STRING language_path);
 
 VOID _r_locale_apply (
 	_In_ PVOID hwnd,

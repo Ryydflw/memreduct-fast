@@ -16,3 +16,4 @@
 // The public language key remains compatible with existing saved settings.
 #define APP_FIRST_LANGUAGE L"Russian"
 #define APP_FIRST_LANGUAGE_LABEL L"Русский"
+#define APP_RUSSIAN_RESOURCE_OFFSET 1000

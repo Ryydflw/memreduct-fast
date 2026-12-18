@@ -233,7 +233,7 @@ STRINGTABLE
 	IDS_LANGUAGE "Language"
 	IDS_HELP "Help"
 	IDS_WEBSITE "Website"
-	IDS_CHECKUPDATES "Check for updates"
+	IDS_CHECKUPDATES "Open GitHub releases..."
 	IDS_ABOUT "About"
 	IDS_DONATE "Give thanks!"
 
@@ -251,10 +251,10 @@ STRINGTABLE
 
 	IDS_ITEM_1 "Usage"
 	IDS_ITEM_2 "Available"
-	IDS_ITEM_3 "Total available"
+	IDS_ITEM_3 "Total"
 
 	IDS_SETTINGS_GENERAL "General"
-	IDS_SETTINGS_MEMORY "Memory cleaning"
+	IDS_SETTINGS_MEMORY "Memory cleanup"
 	IDS_SETTINGS_APPEARANCE "Appearance"
 	IDS_SETTINGS_TRAY "Tray icon"
 
@@ -263,7 +263,7 @@ STRINGTABLE
 
 	IDS_TITLE_1 "General configuration"
 	IDS_TITLE_2 "Language"
-	IDS_TITLE_3 "Memory regions to be cleaned"
+	IDS_TITLE_3 "Memory regions to clean"
 	IDS_TITLE_4 "Memory management"
 	IDS_TITLE_5 "Hotkeys (global)"
 	IDS_TITLE_6 "Style"
@@ -280,15 +280,15 @@ STRINGTABLE
 
 	IDS_LANGUAGE_HINT "Select language:"
 
-	IDS_AUTOREDUCTENABLE_CHK "Clean when above: (%)"
-	IDS_AUTOREDUCTINTERVALENABLE_CHK "Clean every: (min.)"
+	IDS_AUTOREDUCTENABLE_CHK "Clean when memory usage exceeds (%)"
+	IDS_AUTOREDUCTINTERVALENABLE_CHK "Clean every (min)"
 
 	IDS_HOTKEY_CLEAN_CHK "Clean memory:"
 
 	IDS_TRAYUSETRANSPARENCY_CHK "Use transparent background"
 	IDS_TRAYSHOWBORDER_CHK "Show border"
 	IDS_TRAYROUNDCORNERS_CHK "Round corners"
-	IDS_TRAYCHANGEBG_CHK "Change background color (instead text and border)"
+	IDS_TRAYCHANGEBG_CHK "Change the background color instead of the text and border"
 	IDS_TRAYUSEANTIALIASING_CHK "Use antialiasing"
 
 	IDS_FONT_HINT "Font:"
@@ -305,17 +305,17 @@ STRINGTABLE
 
 	IDS_TRAY_ACTION_1 "Show/Hide"
 	IDS_TRAY_ACTION_2 "Clean memory"
-	IDS_TRAY_ACTION_3 "Open task manager"
+	IDS_TRAY_ACTION_3 "Open Task Manager"
 
 	IDS_SHOW_CLEAN_RESULT_CHK "Show memory cleaning results"
 
 	IDS_QUESTION "Are you sure you want to clean the memory?"
-	IDS_QUESTION_WARNING "Switching-on ""Standby list"" and ""Modified page list"" may freeze your computer for almost a minute or so, are you sure to enable this option?"
+	IDS_QUESTION_WARNING "Cleaning the full standby list or the modified page list may temporarily slow Windows. Enable this option?"
 	IDS_QUESTION_RESET "Are you really sure you want to reset all application settings?"
 	IDS_QUESTION_FLAG_CHK "Do not ask again"
 
 	IDS_STATUS_CLEANED "Available memory increased by %s."
-	IDS_STATUS_NOPRIVILEGES "Required administrator privileges, please run program as administrator!"
+	IDS_STATUS_NOPRIVILEGES "Run the app as administrator to clean memory."
 
 	IDS_NOTIFICATIONSOUND_CHK "Enable notifications sound"
 
@@ -332,7 +332,7 @@ STRINGTABLE
 	IDS_PARTIAL "Some operations failed."
 	IDS_CLEAN_START_FAILED "Could not start memory cleanup."
 	IDS_CLEAN_BUSY "A cleanup is already running."
-	IDS_NO_REGIONS "Select a memory region in Settings."
+	IDS_NO_REGIONS "Select at least one memory region in Settings."
 	IDS_REGION_WORKINGSET "Working sets"
 	IDS_REGION_SYSTEMFILECACHE "System file cache"
 	IDS_REGION_MODIFIEDLIST "Modified page list*"
@@ -381,6 +381,8 @@ STRINGTABLE
 // Icon resources
 //
 IDI_MAIN		ICON		"res\\100.ico"
+
+#include "russian.rc2"
 
 //
 // Manifest resource

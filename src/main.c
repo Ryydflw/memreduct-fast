@@ -14,6 +14,30 @@
 STATIC_DATA config = {0};
 static INT command_exit = ERROR_APP_INIT_FAILURE;
 
+// Keep the last reading so switching languages never has to query Windows
+// memory while a cleanup operation is active.
+static double tray_percent[3];
+static BOOLEAN tray_has_snapshot;
+
+static VOID _app_update_tray_tooltip (HWND hwnd, HICON hicon)
+{
+	if (!tray_has_snapshot)
+		return;
+
+	_r_tray_setinfoformat (
+		hwnd,
+		&GUID_TrayIcon,
+		hicon,
+		L"%s: %.1f%%\r\n%s: %.1f%%\r\n%s: %.1f%%",
+		_r_locale_getstring (IDS_GROUP_1),
+		tray_percent[0],
+		_r_locale_getstring (IDS_GROUP_2),
+		tray_percent[1],
+		_r_locale_getstring (IDS_GROUP_3),
+		tray_percent[2]
+	);
+}
+
 VOID CALLBACK _app_timercallback (_In_ HWND hwnd, _In_ UINT msg, _In_ UINT_PTR id_event, _In_ ULONG time);
 
 ULONG limits_arr[13] = {0};
@@ -238,6 +262,7 @@ static struct
 	ULONGLONG next_auto;
 	LONG displayed_stage;
 	ULONG count;
+	ULONG warning_id;
 	BOOLEAN has_result;
 	BOOLEAN busy;
 	BOOLEAN exiting;
@@ -255,7 +280,8 @@ static VOID _app_cleanup_status (HWND hwnd)
 
 		if (!cleanup.has_result)
 		{
-			_r_ctrl_setstring (hwnd, IDC_CLEAN_STATUS, _r_locale_getstring (_r_sys_iselevated () ? IDS_READY_HINT : IDS_NEED_ADMIN));
+			_r_ctrl_setstring (hwnd, IDC_CLEAN_STATUS, _r_locale_getstring (!_r_sys_iselevated () ? IDS_NEED_ADMIN :
+				cleanup.warning_id ? cleanup.warning_id : IDS_READY_HINT));
 			return;
 		}
 
@@ -301,12 +327,15 @@ static VOID _app_cleanup_status (HWND hwnd)
 	}
 }
 
-static VOID _app_cleanup_notify (HWND hwnd, CLEANUP_SOURCE_ENUM source, LPCWSTR text, BOOLEAN warning)
+static VOID _app_cleanup_notify (HWND hwnd, CLEANUP_SOURCE_ENUM source, LPCWSTR text, BOOLEAN warning, ULONG warning_id)
 {
 	ULONG flags = warning ? NIIF_WARNING : NIIF_INFO;
 
 	if (hwnd && warning && !cleanup.has_result)
-		_r_ctrl_setstring (hwnd, IDC_CLEAN_STATUS, _r_sys_iselevated () ? text : _r_locale_getstring (IDS_NEED_ADMIN));
+	{
+		cleanup.warning_id = warning_id;
+		_app_cleanup_status (hwnd);
+	}
 
 	if (source == SOURCE_CMDLINE || source == SOURCE_REGION)
 	{
@@ -401,7 +430,7 @@ static VOID _app_cleanup_finish (HWND hwnd)
 		_r_log (LOG_LEVEL_INFO, NULL, _app_getcleanupreason (cleanup.source), 0, message);
 
 	// Keep the reentrancy guard while a modal result is visible.
-	_app_cleanup_notify (hwnd, cleanup.source, message, job->failed != 0);
+	_app_cleanup_notify (hwnd, cleanup.source, message, job->failed != 0, 0);
 	_app_cleanup_release ();
 }
 
@@ -467,7 +496,7 @@ VOID _app_memoryclean (
 				command_exit = ERROR_ELEVATION_REQUIRED;
 
 			cleanup.has_result = FALSE;
-			_app_cleanup_notify (hwnd, src, _r_locale_getstring (IDS_STATUS_NOPRIVILEGES), TRUE);
+			_app_cleanup_notify (hwnd, src, _r_locale_getstring (IDS_STATUS_NOPRIVILEGES), TRUE, IDS_STATUS_NOPRIVILEGES);
 		}
 
 		_app_cleanup_release ();
@@ -487,7 +516,7 @@ VOID _app_memoryclean (
 		if (src != SOURCE_AUTO)
 		{
 			cleanup.has_result = FALSE;
-			_app_cleanup_notify (hwnd, src, _r_locale_getstring (IDS_NO_REGIONS), TRUE);
+			_app_cleanup_notify (hwnd, src, _r_locale_getstring (IDS_NO_REGIONS), TRUE, IDS_NO_REGIONS);
 		}
 
 		_app_cleanup_release ();
@@ -529,6 +558,7 @@ VOID _app_memoryclean (
 	}
 
 	cleanup.has_result = FALSE;
+	cleanup.warning_id = 0;
 	RtlZeroMemory (&cleanup.job, sizeof (cleanup.job));
 	cleanup.job.mask = mask;
 	cleanup.source = src;
@@ -562,7 +592,7 @@ StartFailed:
 	if (!hwnd)
 		command_exit = error_id == IDS_CLEAN_BUSY ? ERROR_BUSY : ERROR_GEN_FAILURE;
 
-	_app_cleanup_notify (hwnd, src, _r_locale_getstring (error_id), TRUE);
+	_app_cleanup_notify (hwnd, src, _r_locale_getstring (error_id), TRUE, error_id);
 	_app_cleanup_release ();
 }
 
@@ -797,18 +827,11 @@ VOID CALLBACK _app_timercallback (
 		hicon = _app_iconcreate (config.ms_prev);
 	}
 
-	_r_tray_setinfoformat (
-		hwnd,
-		&GUID_TrayIcon,
-		hicon,
-		L"%s: %.1f%%\r\n%s: %.1f%%\r\n%s: %.1f%%",
-		_r_locale_getstring (IDS_GROUP_1),
-		mem_info.physical_memory.percent_f,
-		_r_locale_getstring (IDS_GROUP_2),
-		mem_info.page_file.percent_f,
-		_r_locale_getstring (IDS_GROUP_3),
-		mem_info.system_cache.percent_f
-	);
+	tray_percent[0] = mem_info.physical_memory.percent_f;
+	tray_percent[1] = mem_info.page_file.percent_f;
+	tray_percent[2] = mem_info.system_cache.percent_f;
+	tray_has_snapshot = TRUE;
+	_app_update_tray_tooltip (hwnd, hicon);
 
 	if (!_r_wnd_isvisible (hwnd, FALSE))
 		return;
@@ -980,8 +1003,6 @@ INT_PTR CALLBACK SettingsProc (
 						_r_ctrl_enable (hwnd, IDC_SKIPUACWARNING_CHK, FALSE);
 
 					_r_ctrl_checkbutton (hwnd, IDC_SKIPUACWARNING_CHK, _r_skipuac_isenabled ());
-
-					_r_locale_enum (hwnd, IDC_LANGUAGE, 0);
 
 					break;
 				}
@@ -1162,6 +1183,7 @@ INT_PTR CALLBACK SettingsProc (
 					_r_ctrl_setstring (hwnd, IDC_REDUCTCONFIRMATION_CHK, _r_locale_getstring (IDS_REDUCTCONFIRMATION_CHK));
 					_r_ctrl_setstring (hwnd, IDC_SKIPUACWARNING_CHK, _r_locale_getstring (IDS_SKIPUACWARNING_CHK));
 					_r_ctrl_setstring (hwnd, IDC_LANGUAGE_HINT, _r_locale_getstring (IDS_LANGUAGE_HINT));
+					_r_locale_enum (hwnd, IDC_LANGUAGE, 0);
 
 					break;
 				}
@@ -2075,7 +2097,12 @@ INT_PTR CALLBACK DlgProc (
 
 			// enum localizations
 			if (hmenu)
+			{
 				_r_locale_enum (GetSubMenu (hmenu, LANG_SUBMENU), LANG_MENU, IDX_LANGUAGE);
+				DrawMenuBar (hwnd);
+			}
+
+			_app_update_tray_tooltip (hwnd, NULL);
 
 			break;
 		}
@@ -2309,7 +2336,8 @@ INT_PTR CALLBACK DlgProc (
 
 					// localize
 					_r_menu_setitemtext (hsubmenu, IDM_TRAY_SHOW, FALSE, _r_locale_getstring (IDS_TRAY_SHOW));
-					_r_menu_setitemtextformat (hsubmenu, IDM_TRAY_CLEAN, FALSE, L"%s...", _r_locale_getstring (cleanup.busy ? IDS_CLEANING : IDS_CLEAN));
+					_r_menu_setitemtextformat (hsubmenu, IDM_TRAY_CLEAN, FALSE, cleanup.busy ? L"%s" : L"%s...",
+						_r_locale_getstring (cleanup.busy ? IDS_CLEANING : IDS_CLEAN));
 					_r_menu_enableitem (hsubmenu, IDM_TRAY_CLEAN, FALSE, !cleanup.busy);
 					_r_menu_setitemtext (hsubmenu, TRAY_SUBMENU_1, TRUE, _r_locale_getstring (IDS_TRAY_POPUP_1));
 					_r_menu_setitemtext (hsubmenu, TRAY_SUBMENU_2, TRUE, _r_locale_getstring (IDS_TRAY_POPUP_2));

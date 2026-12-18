@@ -1656,39 +1656,33 @@ static LPCWSTR _r_locale_diagnostic (ULONG id, LPCWSTR fallback)
 
 VOID _r_locale_initialize ()
 {
+	_r_locale_initialize_from_path (_r_app_getlocalepath ());
+}
+
+VOID _r_locale_initialize_from_path (
+	_In_ PR_STRING language_path
+)
+{
 	PR_HASHTABLE locale_table;
-	PR_STRING language_path;
 	PR_STRING language_name;
 	PR_LIST locale_names;
 
 	// Keep existing choices. New Fast profiles use Russian regardless of the Windows locale.
 	language_name = _r_config_getstring (L"Language", APP_FIRST_LANGUAGE);
-
-	if (language_name)
-	{
-		if (_r_str_isstartswith (&language_name->sr, &app_global.locale.resource_name->sr, TRUE))
-		{
-			_r_obj_swapreference (&app_global.locale.current_name, app_global.locale.resource_name);
-		}
-		else
-		{
-			_r_obj_swapreference (&app_global.locale.current_name, language_name);
-		}
-
-		_r_obj_dereference (language_name);
-	}
-	else
-	{
-		_r_obj_swapreference (&app_global.locale.current_name, app_global.locale.default_name);
-	}
-
-	language_path = _r_app_getlocalepath ();
-
 	locale_names = _r_obj_createlist (4, &_r_obj_dereference);
-
 	_r_parseini (language_path, &locale_table, locale_names);
 
 	_r_queuedlock_acquireexclusive (&app_global.locale.lock);
+
+	if (!language_name)
+		_r_obj_swapreference (&app_global.locale.current_name, app_global.locale.default_name);
+	else if (_r_str_isstartswith (&language_name->sr, &app_global.locale.resource_name->sr, TRUE))
+		_r_obj_swapreference (&app_global.locale.current_name, app_global.locale.resource_name);
+	else
+		_r_obj_swapreference (&app_global.locale.current_name, language_name);
+
+	if (language_name)
+		_r_obj_dereference (language_name);
 
 	_r_obj_movereference (&app_global.locale.available_list, locale_names);
 	_r_obj_movereference (&app_global.locale.table, locale_table);
@@ -1712,7 +1706,12 @@ VOID _r_locale_apply (
 
 	if (is_menu)
 	{
-		locale_index = (menu_id == ctrl_id) ? SIZE_MAX : (UINT_PTR)ctrl_id - (UINT_PTR)menu_id - 2;
+		if (ctrl_id == menu_id)
+			locale_index = SIZE_MAX;
+		else if (ctrl_id == menu_id + 1)
+			locale_index = SIZE_MAX - 1;
+		else
+			locale_index = (UINT_PTR)ctrl_id - (UINT_PTR)menu_id - 2;
 	}
 	else
 	{
@@ -1724,18 +1723,28 @@ VOID _r_locale_apply (
 		locale_index = _r_combobox_getitemlparam (hwnd, ctrl_id, item_id);
 	}
 
+	_r_locale_getcount (); // Ensure the list exists before acquiring the locale lock.
+	_r_queuedlock_acquireexclusive (&app_global.locale.lock);
+
 	if (locale_index == SIZE_MAX)
-	{
-		_r_obj_swapreference (&app_global.locale.current_name, app_global.locale.resource_name);
-	}
+		locale_name = _r_obj_reference (app_global.locale.resource_name);
+	else if (locale_index == SIZE_MAX - 1)
+		locale_name = _r_obj_createstring (APP_FIRST_LANGUAGE);
+	else if (locale_index < _r_obj_getlistsize (app_global.locale.available_list))
+		locale_name = _r_obj_referencesafe (_r_obj_getlistitem (app_global.locale.available_list, locale_index));
 	else
-	{
-		locale_name = _r_obj_getlistitem (app_global.locale.available_list, locale_index);
+		locale_name = NULL;
 
+	if (locale_name)
 		_r_obj_swapreference (&app_global.locale.current_name, locale_name);
-	}
 
-	_r_config_setstring (L"Language", _r_obj_getstring (app_global.locale.current_name));
+	_r_queuedlock_releaseexclusive (&app_global.locale.lock);
+
+	if (!locale_name)
+		return;
+
+	_r_config_setstring (L"Language", locale_name->buffer);
+	_r_obj_dereference (locale_name);
 
 	// refresh main window
 	hwindow = _r_app_gethwnd ();
@@ -1761,84 +1770,69 @@ VOID _r_locale_enum (
 )
 {
 	PR_STRING locale_name;
-	LPWSTR display_name;
 	HMENU hsubmenu = NULL;
 	ULONG_PTR locale_count;
 	UINT index;
 	UINT menu_index;
 	BOOLEAN is_current;
+	BOOLEAN is_russian;
 	BOOLEAN is_menu;
 
 	is_menu = (menu_id != 0);
+	locale_count = _r_locale_getcount ();
+	is_russian = app_global.locale.current_name &&
+		_r_str_isequal2 (&app_global.locale.current_name->sr, APP_FIRST_LANGUAGE, TRUE);
 
 	if (is_menu)
 	{
 		hsubmenu = GetSubMenu (hwnd, ctrl_id);
+		if (!hsubmenu)
+			return;
 
-		// clear menu
 		_r_menu_clearitems (hsubmenu);
-
 		_r_menu_additem (hsubmenu, menu_id, _r_obj_getstringorempty (app_global.locale.resource_name));
-
-		_r_menu_checkitem (hsubmenu, menu_id, menu_id, MF_BYCOMMAND, menu_id);
-
-		_r_menu_enableitem (hwnd, ctrl_id, FALSE, FALSE);
+		_r_menu_additem (hsubmenu, menu_id + 1, APP_FIRST_LANGUAGE_LABEL);
+		_r_menu_enableitem (hwnd, ctrl_id, TRUE, TRUE);
+		_r_menu_checkitem (hsubmenu, menu_id, menu_id + 1, MF_BYCOMMAND, menu_id + (is_russian ? 1 : 0));
 	}
 	else
 	{
 		_r_combobox_clear (hwnd, ctrl_id);
-
 		_r_combobox_insertitem (hwnd, ctrl_id, 0, _r_obj_getstringorempty (app_global.locale.resource_name), (LPARAM)SIZE_MAX);
-
-		_r_combobox_setcurrentitem (hwnd, ctrl_id, 0);
-
-		_r_ctrl_enable (hwnd, ctrl_id, FALSE);
-	}
-
-	locale_count = _r_locale_getcount ();
-
-	if (!locale_count)
-		return;
-
-	if (is_menu)
-	{
-		_r_menu_enableitem (hwnd, ctrl_id, FALSE, TRUE);
-
-		_r_menu_additem (hsubmenu, 0, NULL);
-	}
-	else
-	{
+		_r_combobox_insertitem (hwnd, ctrl_id, 1, APP_FIRST_LANGUAGE_LABEL, (LPARAM)(SIZE_MAX - 1));
+		_r_combobox_setcurrentitem (hwnd, ctrl_id, is_russian ? 1 : 0);
 		_r_ctrl_enable (hwnd, ctrl_id, TRUE);
 	}
 
-	index = 1;
-
+	index = 2;
 	_r_queuedlock_acquireshared (&app_global.locale.lock);
 
 	for (ULONG_PTR i = 0; i < locale_count; i++)
 	{
 		locale_name = _r_obj_getlistitem (app_global.locale.available_list, i);
 
-		if (!locale_name)
+		// Old and new packs can still contain the built-in languages.
+		if (!locale_name || _r_str_isequal2 (&locale_name->sr, APP_FIRST_LANGUAGE, TRUE) ||
+			_r_str_isequal (&locale_name->sr, &app_global.locale.resource_name->sr, TRUE))
 			continue;
 
-		display_name = _r_str_isequal2 (&locale_name->sr, APP_FIRST_LANGUAGE, TRUE)
-			? APP_FIRST_LANGUAGE_LABEL : locale_name->buffer;
-
-		is_current = (!_r_obj_isstringempty (app_global.locale.current_name) && (_r_str_isequal (&app_global.locale.current_name->sr, &locale_name->sr, TRUE)));
+		is_current = app_global.locale.current_name &&
+			_r_str_isequal (&app_global.locale.current_name->sr, &locale_name->sr, TRUE);
 
 		if (is_menu)
 		{
-			menu_index = menu_id + (INT)(INT_PTR)i + 2;
+			if (index == 2)
+				_r_menu_additem (hsubmenu, 0, NULL);
 
-			_r_menu_additem (hsubmenu, menu_index, display_name);
+			menu_index = menu_id + (UINT)i + 2;
+			_r_menu_additem (hsubmenu, menu_index, locale_name->buffer);
 
 			if (is_current)
-				_r_menu_checkitem (hsubmenu, menu_id, menu_id + (INT)(INT_PTR)locale_count + 1, MF_BYCOMMAND, menu_index);
+				_r_menu_checkitem (hsubmenu, menu_id, menu_id + (UINT)locale_count + 1, MF_BYCOMMAND, menu_index);
 		}
 		else
 		{
-			_r_combobox_insertitem (hwnd, ctrl_id, index, display_name, i);
+			_r_combobox_insertitem (hwnd, ctrl_id, index, locale_name->buffer, i);
 
 			if (is_current)
 				_r_combobox_setcurrentitem (hwnd, ctrl_id, index);
@@ -1874,9 +1868,10 @@ PR_STRING _r_locale_getstring_ex (
 {
 	static R_INITONCE init_once = PR_INITONCE_INIT;
 
-	PR_STRING hash_string = NULL;
+	PR_STRING hash_string;
 	PR_STRING value_string;
 	ULONG hash_code;
+	ULONG resource_id;
 	NTSTATUS status;
 
 	if (_r_initonce_begin (&init_once))
@@ -1887,58 +1882,54 @@ PR_STRING _r_locale_getstring_ex (
 		_r_initonce_end (&init_once);
 	}
 
+	_r_queuedlock_acquireshared (&app_global.locale.lock);
+
 	if (!app_global.locale.table)
+	{
+		_r_queuedlock_releaseshared (&app_global.locale.lock);
 		return NULL;
+	}
+
+	value_string = NULL;
+	resource_id = uid;
 
 	if (app_global.locale.current_name)
 	{
-		hash_string = _r_format_string (L"%s\\%03d", app_global.locale.current_name->buffer, uid);
-
-		hash_code = _r_str_gethash2 (&hash_string->sr, TRUE);
-
-		_r_queuedlock_acquireshared (&app_global.locale.lock);
-
-		value_string = _r_obj_findhashtablepointer (app_global.locale.table, hash_code);
-
-		_r_queuedlock_releaseshared (&app_global.locale.lock);
-	}
-	else
-	{
-		value_string = NULL;
-	}
-
-	if (!value_string)
-	{
-		if (app_global.locale.resource_name)
+		if (_r_str_isequal2 (&app_global.locale.current_name->sr, APP_FIRST_LANGUAGE, TRUE))
 		{
-			hash_string = _r_format_string (L"%s\\%03d", app_global.locale.resource_name->buffer, uid);
-
+			resource_id += APP_RUSSIAN_RESOURCE_OFFSET;
+		}
+		else if (!_r_str_isequal (&app_global.locale.current_name->sr, &app_global.locale.resource_name->sr, TRUE))
+		{
+			hash_string = _r_format_string (L"%s\\%03d", app_global.locale.current_name->buffer, uid);
 			hash_code = _r_str_gethash2 (&hash_string->sr, TRUE);
-
-			_r_queuedlock_acquireshared (&app_global.locale.lock);
-
 			value_string = _r_obj_findhashtablepointer (app_global.locale.table, hash_code);
-
-			_r_queuedlock_releaseshared (&app_global.locale.lock);
-
-			if (!value_string)
-			{
-				status = _r_res_loadstring (_r_sys_getimagebase (), uid, &value_string);
-
-				if (NT_SUCCESS (status))
-				{
-					_r_queuedlock_acquireexclusive (&app_global.locale.lock);
-
-					_r_obj_addhashtablepointer (app_global.locale.table, hash_code, _r_obj_reference (value_string));
-
-					_r_queuedlock_releaseexclusive (&app_global.locale.lock);
-				}
-			}
+			_r_obj_dereference (hash_string);
 		}
 	}
 
-	if (hash_string)
+	_r_queuedlock_releaseshared (&app_global.locale.lock);
+
+	if (!value_string)
+	{
+		// A private cache key cannot be supplied by a legacy language pack.
+		hash_string = _r_format_string (L"%lu", resource_id);
+		hash_code = _r_str_gethash2 (&hash_string->sr, TRUE);
+
+		_r_queuedlock_acquireexclusive (&app_global.locale.lock);
+		value_string = _r_obj_findhashtablepointer (app_global.locale.table, hash_code);
+		if (!value_string)
+		{
+			status = _r_res_loadstring (_r_sys_getimagebase (), resource_id, &value_string);
+			if (!NT_SUCCESS (status) && resource_id != uid)
+				status = _r_res_loadstring (_r_sys_getimagebase (), uid, &value_string);
+
+			if (NT_SUCCESS (status))
+				_r_obj_addhashtablepointer (app_global.locale.table, hash_code, _r_obj_reference (value_string));
+		}
+		_r_queuedlock_releaseexclusive (&app_global.locale.lock);
 		_r_obj_dereference (hash_string);
+	}
 
 	return value_string;
 }
