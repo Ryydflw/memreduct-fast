@@ -4347,6 +4347,14 @@ BOOLEAN _r_parseini (
 	_Inout_opt_ PR_LIST section_list
 );
 
+_Success_ (return)
+BOOLEAN _r_parseini_filtered (
+	_In_ PR_STRING path,
+	_Out_ PR_HASHTABLE_PTR out_buffer,
+	_Inout_opt_ PR_LIST section_list,
+	_In_opt_ LPCWSTR selected_section
+);
+
 //
 // Xml library
 //

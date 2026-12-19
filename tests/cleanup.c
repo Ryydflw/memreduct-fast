@@ -17,7 +17,7 @@ static double ping_ms;
 static BOOLEAN refuse, nested, fail_timer, fail_thread, elevated = TRUE;
 static BOOLEAN trim_self, simulate_failure, measure_gain, fail_measurement;
 static ULONG memory_reads, notifications, confirmations;
-static WCHAR notification[512], confirmed[512], guard_name[64];
+static WCHAR notification[512], confirmed[512], guard_name[64], tray_text[128];
 static DWORD volume_error;
 static ULONG flushes, closes, known_mask;
 static SIZE_T before_trim, after_trim;
@@ -201,7 +201,22 @@ static uintptr_t test_thread (unsigned (__stdcall *callback)(void *), void *cont
 #define _r_show_confirmmessage(hwnd, title, text, ...) test_confirm (hwnd, text)
 #define _r_show_message(hwnd, flags, title, text) test_notify (text)
 #define _r_tray_popup(hwnd, guid, flags, title, text) test_notify (text)
-#define _r_tray_setinfoformat(...) ((void)0)
+static VOID test_tray_tooltip (HWND hwnd, LPCGUID guid, HICON icon, LPCWSTR format, ...)
+{
+	PR_STRING text;
+	va_list args;
+
+	UNREFERENCED_PARAMETER (hwnd);
+	UNREFERENCED_PARAMETER (guid);
+	UNREFERENCED_PARAMETER (icon);
+	va_start (args, format);
+	text = _r_format_string_v (format, args);
+	va_end (args);
+	_r_str_copy (tray_text, RTL_NUMBER_OF (tray_text), text->buffer);
+	_r_obj_dereference (text);
+}
+
+#define _r_tray_setinfoformat test_tray_tooltip
 #define _r_tray_destroy(...) ((void)0)
 #define SetTimer test_timer
 #define _beginthreadex(a, b, callback, context, c, d) test_thread (callback, context)
@@ -252,8 +267,17 @@ static VOID expect_idle (VOID)
 static VOID test_languages (VOID)
 {
 	HMENU languages;
+	PR_STRING missing_pack;
+	HWND general;
 	WCHAR label[128];
-	UINT russian = 0;
+	UINT english = IDX_LANGUAGE, russian = IDX_LANGUAGE + 1, french = 0;
+
+	missing_pack = _r_format_string (L"%s\\%s-missing.lng", _r_app_getdirectory ()->buffer, guard_name);
+	CHECK (!_r_fs_exists (&missing_pack->sr));
+	_r_config_setstring (L"Language", NULL);
+	_r_locale_initialize_from_path (missing_pack);
+	SendMessageW (test_window, RM_LOCALIZE, 0, 0);
+	CHECK (_r_locale_getcount () == 0);
 
 	CHECK (!wcscmp (_r_locale_getstring (IDS_CLEAN), L"Очистить память"));
 	CHECK (!wcscmp (_r_locale_getstring (IDS_VERSION_LABEL), L"Версия"));
@@ -261,35 +285,67 @@ static VOID test_languages (VOID)
 	CHECK (!wcscmp (_app_getcleanupreason (SOURCE_MANUAL), L"Очистка вручную"));
 	CHECK (_app_parseargs (CmdlineHelp));
 	CHECK (wcsstr (notification, L"-clean:full") && wcsstr (notification, L"очистить все"));
+
 	languages = GetSubMenu (GetSubMenu (GetMenu (test_window), LANG_SUBMENU), LANG_MENU);
-	CHECK (languages && GetMenuItemCount (languages) >= 3);
-
-	for (INT i = 2; i < GetMenuItemCount (languages); i++)
-	{
-		CHECK (GetMenuStringW (languages, i, label, RTL_NUMBER_OF (label), MF_BYPOSITION) > 0);
-
-		if (!wcscmp (label, L"Русский"))
-		{
-			russian = GetMenuItemID (languages, i);
-			break;
-		}
-	}
-
-	CHECK (russian > IDX_LANGUAGE && russian != (UINT)-1);
+	CHECK (languages && GetMenuItemCount (languages) == 2);
+	CHECK (GetMenuItemID (languages, 0) == english && GetMenuItemID (languages, 1) == russian);
 	CHECK ((GetMenuState (languages, russian, MF_BYCOMMAND) & MF_CHECKED) != 0);
-	SendMessageW (test_window, WM_COMMAND, IDX_LANGUAGE, 0);
-	_r_locale_initialize ();
-	CHECK (!wcscmp (_r_locale_getstring (IDS_CLEAN), L"Clean memory"));
+	CHECK (GetMenuStringW (languages, russian, label, RTL_NUMBER_OF (label), MF_BYCOMMAND) > 0);
+	CHECK (!wcscmp (label, L"Русский"));
+
+	tray_has_snapshot = TRUE;
+	SendMessageW (test_window, RM_LOCALIZE, 0, 0);
+	CHECK (wcsstr (tray_text, L"Физическая память") != NULL);
+
+	// Change through the main menu and inspect controls before reloading configuration.
+	SendMessageW (test_window, WM_COMMAND, english, 0);
+	CHECK (GetDlgItemTextW (test_window, IDC_CLEAN, label, RTL_NUMBER_OF (label)));
+	CHECK (!wcscmp (label, L"Clean memory"));
+	CHECK (wcsstr (tray_text, L"Physical memory") != NULL);
 	CHECK (!wcscmp (_r_locale_getstring (IDS_VERSION_LABEL), L"Version"));
 	CHECK (_app_parseargs (CmdlineHelp) && wcsstr (notification, L"clean all supported"));
 
-	SendMessageW (test_window, WM_COMMAND, russian, 0);
+	_r_locale_initialize_from_path (missing_pack);
+	CHECK (!wcscmp (_r_locale_getstring (IDS_CLEAN), L"Clean memory"));
+
+	// Choose Russian via the actual Settings combo handler with no pack installed.
+	general = CreateDialogParamW (GetModuleHandleW (NULL), MAKEINTRESOURCEW (IDD_SETTINGS_GENERAL), test_window, &SettingsProc, 0);
+	CHECK (general);
+	SendMessageW (general, RM_LOCALIZE, IDD_SETTINGS_GENERAL, 0);
+	CHECK (_r_combobox_getcurrentitem (general, IDC_LANGUAGE) == 0);
+	_r_combobox_setcurrentitem (general, IDC_LANGUAGE, 1);
+	SendMessageW (general, WM_COMMAND, MAKEWPARAM (IDC_LANGUAGE, CBN_SELCHANGE), (LPARAM)GetDlgItem (general, IDC_LANGUAGE));
+	CHECK (GetDlgItemTextW (test_window, IDC_CLEAN, label, RTL_NUMBER_OF (label)));
+	CHECK (!wcscmp (label, L"Очистить память"));
+	_r_locale_initialize_from_path (missing_pack);
+	CHECK (!_wcsicmp (app_global.locale.current_name->buffer, L"Russian"));
+	CHECK (!wcscmp (_r_locale_getstring (IDS_CLEAN), L"Очистить память"));
+	DestroyWindow (general);
+	_r_obj_dereference (missing_pack);
+
+	// Restore the real pack for subsequent tests and verify Russian is not duplicated.
 	_r_locale_initialize ();
 	SendMessageW (test_window, RM_LOCALIZE, 0, 0);
-	GetDlgItemTextW (test_window, IDC_CLEAN, label, RTL_NUMBER_OF (label));
-	CHECK (!wcscmp (label, L"Очистить память"));
-	CHECK (!_wcsicmp (app_global.locale.current_name->buffer, L"Russian"));
-	printf ("PASS Russian default, English selection, Russian menu, saved choice and command help\n");
+	CHECK (_r_obj_gethashtablesize (app_global.locale.external_table) == 0);
+	CHECK (GetMenuItemID (languages, 1) == russian);
+	for (INT i = 3; i < GetMenuItemCount (languages); ++i)
+	{
+		CHECK (GetMenuStringW (languages, i, label, RTL_NUMBER_OF (label), MF_BYPOSITION) > 0);
+		CHECK (wcscmp (label, L"Русский") != 0);
+
+		if (!wcscmp (label, L"French"))
+			french = GetMenuItemID (languages, i);
+	}
+
+	CHECK (french > russian && french != (UINT)-1);
+	SendMessageW (test_window, WM_COMMAND, french, 0);
+	CHECK (GetDlgItemTextW (test_window, IDC_CLEAN, label, RTL_NUMBER_OF (label)));
+	CHECK (!wcscmp (label, L"Nettoyer la mémoire"));
+	CHECK (_r_obj_gethashtablesize (app_global.locale.external_table) > 0);
+	CHECK (_r_obj_gethashtablesize (app_global.locale.external_table) < 256);
+	SendMessageW (test_window, WM_COMMAND, russian, 0);
+	CHECK (_r_obj_gethashtablesize (app_global.locale.external_table) == 0);
+	printf ("PASS built-in Russian and English, live menu and combo, tray, saved choices and command help\n");
 }
 
 static VOID test_responsive (VOID)
@@ -319,11 +375,16 @@ static VOID test_responsive (VOID)
 		_app_timercallback (test_window, WM_TIMER, UID, 0);
 	}
 
-	SendMessageW (test_window, RM_LOCALIZE, 0, 0);
-	GetDlgItemTextW (test_window, IDC_CLEAN, label, RTL_NUMBER_OF (label));
-	CHECK (wcsstr (label, L"1/1") != NULL);
-	GetDlgItemTextW (test_window, IDC_CLEAN_STATUS, label, RTL_NUMBER_OF (label));
-	CHECK (!wcscmp (label, _r_locale_getstring (IDS_REGION_WORKINGSET)));
+	SendMessageW (test_window, WM_COMMAND, IDX_LANGUAGE, 0);
+	CHECK (GetDlgItemTextW (test_window, IDC_CLEAN, label, RTL_NUMBER_OF (label)));
+	CHECK (wcsstr (label, L"Cleaning memory") && wcsstr (label, L"1/1"));
+	CHECK (GetDlgItemTextW (test_window, IDC_CLEAN_STATUS, label, RTL_NUMBER_OF (label)));
+	CHECK (!wcscmp (label, L"Working sets"));
+	SendMessageW (test_window, WM_COMMAND, IDX_LANGUAGE + 1, 0);
+	CHECK (GetDlgItemTextW (test_window, IDC_CLEAN, label, RTL_NUMBER_OF (label)));
+	CHECK (wcsstr (label, L"Очистка памяти") && wcsstr (label, L"1/1"));
+	CHECK (GetDlgItemTextW (test_window, IDC_CLEAN_STATUS, label, RTL_NUMBER_OF (label)));
+	CHECK (!wcscmp (label, L"Рабочие наборы процессов"));
 	pump (FALSE);
 	CHECK (operation_thread != ui_thread && calls == count + 1);
 	CHECK (cleanup.job.elapsed_ms >= 1150 && cleanup.job.released == 0);
@@ -333,6 +394,7 @@ static VOID test_responsive (VOID)
 
 static VOID test_routes (VOID)
 {
+	WCHAR label[128];
 	LONG count = calls;
 	ULONG notices = notifications;
 	HANDLE other;
@@ -382,6 +444,12 @@ static VOID test_routes (VOID)
 	_r_config_setulong (L"ReductMask2", 0);
 	SendMessageW (test_window, WM_COMMAND, IDM_TRAY_CLEAN, 0);
 	CHECK (calls == count && !wcscmp (notification, _r_locale_getstring (IDS_NO_REGIONS)));
+	SendMessageW (test_window, WM_COMMAND, IDX_LANGUAGE, 0);
+	CHECK (GetDlgItemTextW (test_window, IDC_CLEAN_STATUS, label, RTL_NUMBER_OF (label)));
+	CHECK (!wcscmp (label, L"Select at least one memory region in Settings."));
+	SendMessageW (test_window, WM_COMMAND, IDX_LANGUAGE + 1, 0);
+	CHECK (GetDlgItemTextW (test_window, IDC_CLEAN_STATUS, label, RTL_NUMBER_OF (label)));
+	CHECK (!wcscmp (label, L"Выберите хотя бы одну область памяти в настройках."));
 	expect_idle ();
 
 	_r_config_setulong (L"ReductMask2", REDUCT_MASK_DEFAULT);
@@ -553,6 +621,7 @@ int __cdecl main (int argc, char **argv)
 	_r_locale_initialize ();
 	test_window = CreateDialogParamW (GetModuleHandleW (NULL), MAKEINTRESOURCEW (IDD_MAIN), NULL, &DlgProc, 0);
 	CHECK (test_window);
+	_r_app_sethwnd (test_window);
 	_app_iconinit (_r_dc_gettaskbardpi ());
 	SendMessageW (test_window, RM_LOCALIZE, 0, 0);
 

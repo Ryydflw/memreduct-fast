@@ -1093,7 +1093,9 @@ typedef struct _APP_GLOBAL_CONFIG
 	{
 		R_QUEUED_LOCK lock;
 		PR_HASHTABLE table;
+		PR_HASHTABLE external_table;
 		PR_LIST available_list;
+		PR_STRING profile_path;
 
 		PR_STRING resource_name;
 		PR_STRING default_name;

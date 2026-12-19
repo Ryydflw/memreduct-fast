@@ -16461,6 +16461,19 @@ BOOLEAN _r_parseini (
 	_Inout_opt_ PR_LIST section_list
 )
 {
+	return _r_parseini_filtered (path, out_buffer, section_list, NULL);
+}
+
+// NULL preserves the full parser. An empty string lists names without storing
+// values; a non-empty selector loads only that section.
+_Success_ (return)
+BOOLEAN _r_parseini_filtered (
+	_In_ PR_STRING path,
+	_Out_ PR_HASHTABLE_PTR out_buffer,
+	_Inout_opt_ PR_LIST section_list,
+	_In_opt_ LPCWSTR selected_section
+)
+{
 	R_STRINGREF delimeter = PR_STRINGREF_INIT (L"\\");
 	R_STRINGREF sections_iterator;
 	R_STRINGREF values_iterator;
@@ -16495,18 +16508,28 @@ BOOLEAN _r_parseini (
 	_r_str_setlength (&sections_string->sr, return_length * sizeof (WCHAR));
 
 	allocated_length = 0x7FFF; // maximum length for GetPrivateProfileSection
-	values_string = _r_obj_createstring_ex (NULL, allocated_length * sizeof (WCHAR));
+	values_string = NULL;
 
 	// initialize section iterator
 	_r_obj_initializestringref (&sections_iterator, sections_string->buffer);
 
 	while (!_r_str_isempty (sections_iterator.buffer))
 	{
-		return_length = GetPrivateProfileSectionW (sections_iterator.buffer, values_string->buffer, allocated_length, path->buffer);
+		if (selected_section && section_list)
+			_r_obj_addlistitem (section_list, _r_obj_createstring2 (&sections_iterator));
+
+		return_length = 0;
+		if (!selected_section || CompareStringOrdinal (sections_iterator.buffer, -1, selected_section, -1, TRUE) == CSTR_EQUAL)
+		{
+			if (!values_string)
+				values_string = _r_obj_createstring_ex (NULL, allocated_length * sizeof (WCHAR));
+
+			return_length = GetPrivateProfileSectionW (sections_iterator.buffer, values_string->buffer, allocated_length, path->buffer);
+		}
 
 		if (return_length)
 		{
-			if (section_list)
+			if (!selected_section && section_list)
 				_r_obj_addlistitem (section_list, _r_obj_createstring2 (&sections_iterator));
 
 			// initialize values iterator
@@ -16564,7 +16587,8 @@ BOOLEAN _r_parseini (
 	}
 
 	_r_obj_dereference (sections_string);
-	_r_obj_dereference (values_string);
+	if (values_string)
+		_r_obj_dereference (values_string);
 
 	return TRUE;
 }

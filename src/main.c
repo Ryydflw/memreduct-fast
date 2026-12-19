@@ -6,6 +6,7 @@
 
 #include "main.h"
 #include "cleanup.h"
+#include "update.h"
 #include <process.h>
 #include "rapp.h"
 
@@ -13,6 +14,30 @@
 
 STATIC_DATA config = {0};
 static INT command_exit = ERROR_APP_INIT_FAILURE;
+
+// Keep the last reading so switching languages never has to query Windows
+// memory while a cleanup operation is active.
+static double tray_percent[3];
+static BOOLEAN tray_has_snapshot;
+
+static VOID _app_update_tray_tooltip (HWND hwnd, HICON hicon)
+{
+	if (!tray_has_snapshot)
+		return;
+
+	_r_tray_setinfoformat (
+		hwnd,
+		&GUID_TrayIcon,
+		hicon,
+		L"%s: %.1f%%\r\n%s: %.1f%%\r\n%s: %.1f%%",
+		_r_locale_getstring (IDS_GROUP_1),
+		tray_percent[0],
+		_r_locale_getstring (IDS_GROUP_2),
+		tray_percent[1],
+		_r_locale_getstring (IDS_GROUP_3),
+		tray_percent[2]
+	);
+}
 
 VOID CALLBACK _app_timercallback (_In_ HWND hwnd, _In_ UINT msg, _In_ UINT_PTR id_event, _In_ ULONG time);
 
@@ -238,6 +263,7 @@ static struct
 	ULONGLONG next_auto;
 	LONG displayed_stage;
 	ULONG count;
+	ULONG warning_id;
 	BOOLEAN has_result;
 	BOOLEAN busy;
 	BOOLEAN exiting;
@@ -255,7 +281,8 @@ static VOID _app_cleanup_status (HWND hwnd)
 
 		if (!cleanup.has_result)
 		{
-			_r_ctrl_setstring (hwnd, IDC_CLEAN_STATUS, _r_locale_getstring (_r_sys_iselevated () ? IDS_READY_HINT : IDS_NEED_ADMIN));
+			_r_ctrl_setstring (hwnd, IDC_CLEAN_STATUS, _r_locale_getstring (!_r_sys_iselevated () ? IDS_NEED_ADMIN :
+				cleanup.warning_id ? cleanup.warning_id : IDS_READY_HINT));
 			return;
 		}
 
@@ -301,12 +328,15 @@ static VOID _app_cleanup_status (HWND hwnd)
 	}
 }
 
-static VOID _app_cleanup_notify (HWND hwnd, CLEANUP_SOURCE_ENUM source, LPCWSTR text, BOOLEAN warning)
+static VOID _app_cleanup_notify (HWND hwnd, CLEANUP_SOURCE_ENUM source, LPCWSTR text, BOOLEAN warning, ULONG warning_id)
 {
 	ULONG flags = warning ? NIIF_WARNING : NIIF_INFO;
 
 	if (hwnd && warning && !cleanup.has_result)
-		_r_ctrl_setstring (hwnd, IDC_CLEAN_STATUS, _r_sys_iselevated () ? text : _r_locale_getstring (IDS_NEED_ADMIN));
+	{
+		cleanup.warning_id = warning_id;
+		_app_cleanup_status (hwnd);
+	}
 
 	if (source == SOURCE_CMDLINE || source == SOURCE_REGION)
 	{
@@ -401,7 +431,7 @@ static VOID _app_cleanup_finish (HWND hwnd)
 		_r_log (LOG_LEVEL_INFO, NULL, _app_getcleanupreason (cleanup.source), 0, message);
 
 	// Keep the reentrancy guard while a modal result is visible.
-	_app_cleanup_notify (hwnd, cleanup.source, message, job->failed != 0);
+	_app_cleanup_notify (hwnd, cleanup.source, message, job->failed != 0, 0);
 	_app_cleanup_release ();
 }
 
@@ -428,6 +458,8 @@ static VOID _app_cleanup_poll (HWND hwnd)
 
 static VOID _app_cleanup_exit (HWND hwnd)
 {
+	UpdateStop (hwnd);
+
 	if (!cleanup.thread)
 	{
 		DestroyWindow (hwnd);
@@ -467,7 +499,7 @@ VOID _app_memoryclean (
 				command_exit = ERROR_ELEVATION_REQUIRED;
 
 			cleanup.has_result = FALSE;
-			_app_cleanup_notify (hwnd, src, _r_locale_getstring (IDS_STATUS_NOPRIVILEGES), TRUE);
+			_app_cleanup_notify (hwnd, src, _r_locale_getstring (IDS_STATUS_NOPRIVILEGES), TRUE, IDS_STATUS_NOPRIVILEGES);
 		}
 
 		_app_cleanup_release ();
@@ -487,7 +519,7 @@ VOID _app_memoryclean (
 		if (src != SOURCE_AUTO)
 		{
 			cleanup.has_result = FALSE;
-			_app_cleanup_notify (hwnd, src, _r_locale_getstring (IDS_NO_REGIONS), TRUE);
+			_app_cleanup_notify (hwnd, src, _r_locale_getstring (IDS_NO_REGIONS), TRUE, IDS_NO_REGIONS);
 		}
 
 		_app_cleanup_release ();
@@ -529,6 +561,7 @@ VOID _app_memoryclean (
 	}
 
 	cleanup.has_result = FALSE;
+	cleanup.warning_id = 0;
 	RtlZeroMemory (&cleanup.job, sizeof (cleanup.job));
 	cleanup.job.mask = mask;
 	cleanup.source = src;
@@ -562,7 +595,7 @@ StartFailed:
 	if (!hwnd)
 		command_exit = error_id == IDS_CLEAN_BUSY ? ERROR_BUSY : ERROR_GEN_FAILURE;
 
-	_app_cleanup_notify (hwnd, src, _r_locale_getstring (error_id), TRUE);
+	_app_cleanup_notify (hwnd, src, _r_locale_getstring (error_id), TRUE, error_id);
 	_app_cleanup_release ();
 }
 
@@ -760,7 +793,12 @@ VOID CALLBACK _app_timercallback (
 
 	// Cache and pagefile queries can contend with the in-flight system call.
 	// The separate progress timer stays live during that short interval.
-	if (id_event != UID || cleanup.thread || cleanup.exiting)
+	if (id_event != UID || cleanup.exiting)
+		return;
+
+	UpdateOnVisible (hwnd); // includes the first restore from a silent tray launch
+
+	if (cleanup.thread || cleanup.exiting)
 		return;
 
 	_app_getmemoryinfo (&mem_info);
@@ -797,18 +835,11 @@ VOID CALLBACK _app_timercallback (
 		hicon = _app_iconcreate (config.ms_prev);
 	}
 
-	_r_tray_setinfoformat (
-		hwnd,
-		&GUID_TrayIcon,
-		hicon,
-		L"%s: %.1f%%\r\n%s: %.1f%%\r\n%s: %.1f%%",
-		_r_locale_getstring (IDS_GROUP_1),
-		mem_info.physical_memory.percent_f,
-		_r_locale_getstring (IDS_GROUP_2),
-		mem_info.page_file.percent_f,
-		_r_locale_getstring (IDS_GROUP_3),
-		mem_info.system_cache.percent_f
-	);
+	tray_percent[0] = mem_info.physical_memory.percent_f;
+	tray_percent[1] = mem_info.page_file.percent_f;
+	tray_percent[2] = mem_info.system_cache.percent_f;
+	tray_has_snapshot = TRUE;
+	_app_update_tray_tooltip (hwnd, hicon);
 
 	if (!_r_wnd_isvisible (hwnd, FALSE))
 		return;
@@ -980,8 +1011,6 @@ INT_PTR CALLBACK SettingsProc (
 						_r_ctrl_enable (hwnd, IDC_SKIPUACWARNING_CHK, FALSE);
 
 					_r_ctrl_checkbutton (hwnd, IDC_SKIPUACWARNING_CHK, _r_skipuac_isenabled ());
-
-					_r_locale_enum (hwnd, IDC_LANGUAGE, 0);
 
 					break;
 				}
@@ -1162,6 +1191,7 @@ INT_PTR CALLBACK SettingsProc (
 					_r_ctrl_setstring (hwnd, IDC_REDUCTCONFIRMATION_CHK, _r_locale_getstring (IDS_REDUCTCONFIRMATION_CHK));
 					_r_ctrl_setstring (hwnd, IDC_SKIPUACWARNING_CHK, _r_locale_getstring (IDS_SKIPUACWARNING_CHK));
 					_r_ctrl_setstring (hwnd, IDC_LANGUAGE_HINT, _r_locale_getstring (IDS_LANGUAGE_HINT));
+					_r_locale_enum (hwnd, IDC_LANGUAGE, 0);
 
 					break;
 				}
@@ -1918,6 +1948,65 @@ VOID _app_initialize (
 	_app_resizecolumns (hwnd);
 }
 
+static VOID _app_copy_memory_summary (
+	_In_ HWND hwnd
+)
+{
+	MEMORYSTATUSEX memory_status = { sizeof (MEMORYSTATUSEX) };
+	WCHAR available[64];
+	WCHAR total[64];
+	WCHAR summary[512];
+	R_STRINGREF sr;
+
+	if (!GlobalMemoryStatusEx (&memory_status))
+	{
+		_r_show_message (hwnd, MB_OK | MB_ICONWARNING, NULL, _r_locale_getstring (IDS_UNAVAILABLE));
+		return;
+	}
+
+	if (FAILED (_r_format_bytesize64 (available, RTL_NUMBER_OF (available), memory_status.ullAvailPhys)) ||
+		FAILED (_r_format_bytesize64 (total, RTL_NUMBER_OF (total), memory_status.ullTotalPhys)))
+	{
+		_r_show_message (hwnd, MB_OK | MB_ICONWARNING, NULL, _r_locale_getstring (IDS_COPY_MEMORY_FAILED));
+		return;
+	}
+
+	_r_str_printf (summary, RTL_NUMBER_OF (summary), L"%s\r\n%s: %lu%%\r\n%s: %s\r\n%s: %s",
+		_r_locale_getstring (IDS_GROUP_1),
+		_r_locale_getstring (IDS_ITEM_1), memory_status.dwMemoryLoad,
+		_r_locale_getstring (IDS_ITEM_2), available,
+		_r_locale_getstring (IDS_ITEM_3), total);
+
+	_r_obj_initializestringref (&sr, summary);
+
+	if (_r_clipboard_set (hwnd, &sr))
+		_r_show_message (hwnd, MB_OK | MB_ICONINFORMATION, NULL, _r_locale_getstring (IDS_MEMORY_COPIED));
+	else
+		_r_show_message (hwnd, MB_OK | MB_ICONWARNING, NULL, _r_locale_getstring (IDS_COPY_MEMORY_FAILED));
+}
+
+static VOID _app_open_task_manager (
+	_In_ HWND hwnd
+)
+{
+	WCHAR system_directory[MAX_PATH];
+	WCHAR task_manager[MAX_PATH + 16];
+	UINT length;
+
+	// Resolve the OS directory explicitly; never search the current directory or PATH.
+	length = GetSystemDirectoryW (system_directory, RTL_NUMBER_OF (system_directory));
+
+	if (length && length < RTL_NUMBER_OF (system_directory))
+	{
+		_r_str_printf (task_manager, RTL_NUMBER_OF (task_manager), L"%s\\taskmgr.exe", system_directory);
+
+		if ((INT_PTR)ShellExecuteW (hwnd, L"open", task_manager, NULL, system_directory, SW_SHOWNORMAL) > 32)
+			return;
+	}
+
+	_r_show_message (hwnd, MB_OK | MB_ICONWARNING, NULL, _r_locale_getstring (IDS_TASK_MANAGER_FAILED));
+}
+
 INT_PTR CALLBACK DlgProc (
 	_In_ HWND hwnd,
 	_In_ UINT msg,
@@ -1940,6 +2029,12 @@ INT_PTR CALLBACK DlgProc (
 
 		case WM_TIMER:
 		{
+			if (wparam == UPDATE_TIMER_ID)
+			{
+				UpdatePoll (hwnd);
+				return TRUE;
+			}
+
 			if (wparam == CLEANUP_TIMER_ID)
 			{
 				_app_cleanup_poll (hwnd);
@@ -1957,6 +2052,7 @@ INT_PTR CALLBACK DlgProc (
 
 		case WM_DESTROY:
 		{
+			UpdateStop (hwnd);
 			KillTimer (hwnd, UID);
 			KillTimer (hwnd, CLEANUP_TIMER_ID);
 
@@ -1990,6 +2086,7 @@ INT_PTR CALLBACK DlgProc (
 				_r_menu_checkitem (hmenu, IDM_USEDARKTHEME, 0, MF_BYCOMMAND, _r_theme_isenabled ());
 				_r_menu_checkitem (hmenu, IDM_LOADONSTARTUP_CHK, 0, MF_BYCOMMAND, _r_autorun_isenabled ());
 				_r_menu_checkitem (hmenu, IDM_STARTMINIMIZED_CHK, 0, MF_BYCOMMAND, _r_config_getboolean_ex (L"IsStartMinimized", FALSE, NULL));
+				_r_menu_checkitem (hmenu, IDM_CHECKUPDATES_CHK, 0, MF_BYCOMMAND, _r_config_getboolean_ex (UPDATE_AUTO_SETTING, TRUE, NULL));
 				_r_menu_checkitem (hmenu, IDM_REDUCTCONFIRMATION_CHK, 0, MF_BYCOMMAND, _r_config_getboolean_ex (L"IsShowReductConfirmation", TRUE, NULL));
 				_r_menu_checkitem (hmenu, IDM_SKIPUACWARNING_CHK, 0, MF_BYCOMMAND, _r_skipuac_isenabled ());
 
@@ -2012,6 +2109,8 @@ INT_PTR CALLBACK DlgProc (
 		{
 			if (_r_sys_iselevated ())
 				_app_hotkeyinit (hwnd);
+
+			UpdateOnVisible (hwnd);
 
 			break;
 		}
@@ -2055,7 +2154,11 @@ INT_PTR CALLBACK DlgProc (
 				_r_menu_setitemtext (hmenu, IDM_SKIPUACWARNING_CHK, FALSE, _r_locale_getstring (IDS_SKIPUACWARNING_CHK));
 				_r_menu_setitemtext (GetSubMenu (hmenu, LANG_SUBMENU), LANG_MENU, TRUE, _r_locale_getstring (IDS_LANGUAGE));
 				_r_menu_setitemtext (hmenu, IDM_WEBSITE, FALSE, _r_locale_getstring (IDS_WEBSITE));
-				_r_menu_setitemtext (hmenu, IDM_CHECKUPDATES, FALSE, _r_locale_getstring (IDS_CHECKUPDATES));
+				_r_menu_setitemtext (hmenu, IDM_CHECKUPDATES, FALSE, _r_locale_getstring (IDS_FORK_UPDATE_CHECK));
+				_r_menu_setitemtext (hmenu, IDM_CHECKUPDATES_CHK, FALSE, _r_locale_getstring (IDS_FORK_UPDATE_AUTO));
+				_r_menu_setitemtext (hmenu, IDM_PROJECTS, FALSE, _r_locale_getstring (IDS_PROJECTS));
+				_r_menu_setitemtextformat (hmenu, IDM_COPY_MEMORY, FALSE, L"%s\tCtrl+Shift+C", _r_locale_getstring (IDS_COPY_MEMORY));
+				_r_menu_setitemtext (hmenu, IDM_TASK_MANAGER, FALSE, _r_locale_getstring (IDS_TASK_MANAGER));
 				_r_menu_setitemtextformat (hmenu, IDM_ABOUT, FALSE, L"%s\tF1", _r_locale_getstring (IDS_ABOUT));
 			}
 
@@ -2075,7 +2178,12 @@ INT_PTR CALLBACK DlgProc (
 
 			// enum localizations
 			if (hmenu)
+			{
 				_r_locale_enum (GetSubMenu (hmenu, LANG_SUBMENU), LANG_MENU, IDX_LANGUAGE);
+				DrawMenuBar (hwnd);
+			}
+
+			_app_update_tray_tooltip (hwnd, NULL);
 
 			break;
 		}
@@ -2309,7 +2417,8 @@ INT_PTR CALLBACK DlgProc (
 
 					// localize
 					_r_menu_setitemtext (hsubmenu, IDM_TRAY_SHOW, FALSE, _r_locale_getstring (IDS_TRAY_SHOW));
-					_r_menu_setitemtextformat (hsubmenu, IDM_TRAY_CLEAN, FALSE, L"%s...", _r_locale_getstring (cleanup.busy ? IDS_CLEANING : IDS_CLEAN));
+					_r_menu_setitemtextformat (hsubmenu, IDM_TRAY_CLEAN, FALSE, cleanup.busy ? L"%s" : L"%s...",
+						_r_locale_getstring (cleanup.busy ? IDS_CLEANING : IDS_CLEAN));
 					_r_menu_enableitem (hsubmenu, IDM_TRAY_CLEAN, FALSE, !cleanup.busy);
 					_r_menu_setitemtext (hsubmenu, TRAY_SUBMENU_1, TRUE, _r_locale_getstring (IDS_TRAY_POPUP_1));
 					_r_menu_setitemtext (hsubmenu, TRAY_SUBMENU_2, TRUE, _r_locale_getstring (IDS_TRAY_POPUP_2));
@@ -2742,7 +2851,38 @@ INT_PTR CALLBACK DlgProc (
 
 				case IDM_CHECKUPDATES:
 				{
-					_r_shell_opendefault (APP_WEBSITE L"/releases/latest");
+					UpdateCheck (hwnd, TRUE);
+					break;
+				}
+
+				case IDM_CHECKUPDATES_CHK:
+				{
+					BOOLEAN enabled = !_r_config_getboolean_ex (UPDATE_AUTO_SETTING, TRUE, NULL);
+
+					_r_config_setboolean_ex (UPDATE_AUTO_SETTING, enabled, NULL);
+					_r_menu_checkitem (GetMenu (hwnd), IDM_CHECKUPDATES_CHK, 0, MF_BYCOMMAND, enabled);
+					break;
+				}
+
+				case IDM_PROJECTS:
+				{
+					if ((INT_PTR)ShellExecuteW (hwnd, L"open", L"https://github.com/Ryydflw?tab=repositories",
+						NULL, NULL, SW_SHOWNORMAL) <= 32)
+					{
+						_r_show_message (hwnd, MB_OK | MB_ICONWARNING, NULL, _r_locale_getstring (IDS_PROJECTS_FAILED));
+					}
+					break;
+				}
+
+				case IDM_COPY_MEMORY:
+				{
+					_app_copy_memory_summary (hwnd);
+					break;
+				}
+
+				case IDM_TASK_MANAGER:
+				{
+					_app_open_task_manager (hwnd);
 					break;
 				}
 

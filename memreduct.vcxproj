@@ -374,6 +374,7 @@
     <ClCompile Include="vendor\routine\src\routine.c" />
     <ClCompile Include="src\cleanup.c" Condition="'$(CleanupTests)'!='true'" />
     <ClCompile Include="src\main.c" Condition="'$(CleanupTests)'!='true'" />
+    <ClCompile Include="src\update.c" Condition="'$(CleanupTests)'!='true'" />
     <ClCompile Include="tests\cleanup.c" Condition="'$(CleanupTests)'=='true'" />
   </ItemGroup>
   <ItemGroup>
@@ -386,6 +387,8 @@
     <ClInclude Include="src\app.h" />
     <ClInclude Include="src\cleanup.h" />
     <ClInclude Include="src\main.h" />
+    <ClInclude Include="src\update.h" />
+    <ClInclude Include="src\update_version.h" />
     <ClInclude Include="src\resource.h" />
   </ItemGroup>
   <ItemGroup>
