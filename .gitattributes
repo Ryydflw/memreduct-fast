@@ -6,3 +6,9 @@
 *.txt diff
 *.xml diff
 *.lng diff
+*.rs text eol=lf
+*.toml text eol=lf
+*.ps1 text eol=lf
+*.ini -text
+Cargo.lock text eol=lf
+release-policy.txt text eol=lf

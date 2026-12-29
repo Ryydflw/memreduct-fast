@@ -1,0 +1,31 @@
+name: Windows
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust and MSVC targets
+        shell: pwsh
+        run: rustup toolchain install 1.77.2 --profile minimal --component rustfmt,clippy --target i686-pc-windows-msvc,x86_64-pc-windows-msvc
+      - name: Check, test, build and inspect imports
+        shell: pwsh
+        run: ./build.ps1 -Analyze -Test -Package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MemReductFast-Windows
+          path: |
+            dist/*.zip
+            dist/memreduct-fast.exe
+            dist/SHA256SUMS.txt
+          if-no-files-found: error

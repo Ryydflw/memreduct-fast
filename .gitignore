@@ -39,3 +39,9 @@ desktop.ini
 *.tlog
 
 *PVS-Studio*
+/target/
+/dist/
+*.exe
+*.pdb
+memreduct-fast.ini
+portable.dat
